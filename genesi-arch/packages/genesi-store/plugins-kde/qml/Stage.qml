@@ -22,12 +22,23 @@ Window {
     function want(id: string, yes: bool, props: var): void {
         const have = stage.wins[id];
         if (yes && !have) {
-            const c = Qt.createComponent(windowFile);
+            let c = Qt.createComponent(windowFile);
+            if (c.status !== Component.Ready) {
+                // No org.kde.layershell QML module: a plain window that shows
+                // beats a layer surface that never loads.
+                console.warn("genesi-plugins:", id, c.errorString(), "-- using a plain window");
+                c = Qt.createComponent("PluginWindowPlain.qml");
+            }
             if (c.status !== Component.Ready) {
                 console.warn("genesi-plugins:", id, c.errorString());
                 return;
             }
-            const w = c.createObject(stage, props);
+            // No parent. A Window created with `stage` as its parent is
+            // transient for it, and Qt shows a transient window only once its
+            // parent is shown -- the stage never is, so on a real desktop
+            // every plugin window existed and none ever appeared. `wins` keeps
+            // the reference, so nothing collects it.
+            const w = c.createObject(null, props);
             const all = stage.wins;
             all[id] = w;
             stage.wins = all;

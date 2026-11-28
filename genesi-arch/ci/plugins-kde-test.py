@@ -87,8 +87,16 @@ for name in SHARED:
 missing = sorted(used - set(gp.plugin_palette()))
 check("the palette has every colour the plugin QML reads (%d roles)" % len(used), not missing, missing)
 os.environ["HYPRLAND_INSTANCE_SIGNATURE"] = "x"
-check("never runs inside Hyprland (caelestia hosts them there)", gp.main([]) == 0)
+check("never runs inside Hyprland (caelestia hosts them there)",
+      gp.inside_hyprland({"HYPRLAND_INSTANCE_SIGNATURE": "x", "XDG_CURRENT_DESKTOP": "Hyprland"})
+      and gp.main([]) == 0)
 os.environ.pop("HYPRLAND_INSTANCE_SIGNATURE")
+hyprrun = os.path.join(tmp, "run")
+os.makedirs(os.path.join(hyprrun, "hypr", "live"))
+check("a Hyprland signature left in a Plasma session does not stop it",
+      not gp.inside_hyprland({"HYPRLAND_INSTANCE_SIGNATURE": "live", "XDG_CURRENT_DESKTOP": "KDE"})
+      and not gp.inside_hyprland({"HYPRLAND_INSTANCE_SIGNATURE": "gone", "XDG_RUNTIME_DIR": hyprrun})
+      and gp.inside_hyprland({"HYPRLAND_INSTANCE_SIGNATURE": "live", "XDG_RUNTIME_DIR": hyprrun}))
 
 # ── the Stage, offscreen ────────────────────────────────────────────────────
 print("== stage ==")
@@ -194,6 +202,10 @@ if roots:
     check("switched-on plugins get a window each: leaf, turntable, weather",
           {"leaf", "vinyl", "live-weather"} <= keys, sorted(keys))
     check("the Game Center waits to be opened", "game-center" not in keys)
+    # Existing is not appearing: parented to the hidden stage, every window
+    # was created and none was ever shown (user report on Plasma).
+    hidden = [k for k, w in (js(st.property("wins")) or {}).items() if not w.isVisible()]
+    check("...and every plugin window is actually SHOWN", not hidden, hidden)
 
     host.gameCenterToggled.emit()
     settle(0.5)

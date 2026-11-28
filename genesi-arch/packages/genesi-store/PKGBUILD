@@ -256,7 +256,13 @@ pkgver=0.1.0
 # windows and keeps the state files in caelestia's format, so the records
 # and the leaf are the same on both desktops. The Plugins shelf is offered
 # on Plasma again.
-pkgrel=25
+# pkgrel 26: the plugins really show on Plasma. Every plugin window was
+# created as a child of the hidden stage window, and Qt shows a child window
+# only once its parent is shown: the leaf, the turntable, the weather and the
+# Game Center all existed and none ever appeared (user report). Also: a
+# Hyprland signature left in the systemd user environment no longer makes
+# the host think it is inside Hyprland and refuse to run on Plasma.
+pkgrel=26
 pkgdesc='Genesi Store — themes, wallpapers, bars, lock screens and whole desktops, one click each'
 arch=('any')
 url='https://github.com/Genesi-OS/GenesiOS'
