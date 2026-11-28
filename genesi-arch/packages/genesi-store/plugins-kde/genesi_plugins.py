@@ -55,8 +55,23 @@ def socket_path(env=None):
 
 
 def inside_hyprland(env=None):
+    """
+    Whether this session is Hyprland. The signature alone is not enough: it
+    is exported into the systemd user environment, which outlives a logout,
+    so a Plasma session started after a Hyprland one can inherit it -- and
+    the host would refuse to run on Plasma, the one place it is for.
+    """
     env = os.environ if env is None else env
-    return bool(env.get("HYPRLAND_INSTANCE_SIGNATURE"))
+    sig = env.get("HYPRLAND_INSTANCE_SIGNATURE")
+    if not sig:
+        return False
+    desktop = (env.get("XDG_CURRENT_DESKTOP") or "").lower()
+    if "kde" in desktop or env.get("KDE_FULL_SESSION"):
+        return False
+    runtime = env.get("XDG_RUNTIME_DIR")
+    if runtime and not os.path.isdir(os.path.join(runtime, "hypr", sig)):
+        return False                   # a signature of a session that is gone
+    return True
 
 
 def enabled_map(env=None):
