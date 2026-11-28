@@ -86,13 +86,21 @@ for name in SHARED:
     used |= set(re.findall(r"\bpal\.(m3[A-Za-z]+)", open(os.path.join(SHELL, name + ".qml"), encoding="utf-8").read()))
 missing = sorted(used - set(gp.plugin_palette()))
 check("the palette has every colour the plugin QML reads (%d roles)" % len(used), not missing, missing)
-os.environ["HYPRLAND_INSTANCE_SIGNATURE"] = "x"
-check("never runs inside Hyprland (caelestia hosts them there)",
-      gp.inside_hyprland({"HYPRLAND_INSTANCE_SIGNATURE": "x", "XDG_CURRENT_DESKTOP": "Hyprland"})
-      and gp.main([]) == 0)
-os.environ.pop("HYPRLAND_INSTANCE_SIGNATURE")
 hyprrun = os.path.join(tmp, "run")
 os.makedirs(os.path.join(hyprrun, "hypr", "live"))
+# A LIVE Hyprland session: its signature and its runtime dir both there.
+saved = {k: os.environ.get(k) for k in ("HYPRLAND_INSTANCE_SIGNATURE", "XDG_RUNTIME_DIR",
+                                        "XDG_CURRENT_DESKTOP", "KDE_FULL_SESSION")}
+os.environ.update(HYPRLAND_INSTANCE_SIGNATURE="live", XDG_RUNTIME_DIR=hyprrun,
+                  XDG_CURRENT_DESKTOP="Hyprland")
+os.environ.pop("KDE_FULL_SESSION", None)
+check("never runs inside Hyprland (caelestia hosts them there)",
+      gp.inside_hyprland() and gp.main([]) == 0)
+for k, v in saved.items():
+    if v is None:
+        os.environ.pop(k, None)
+    else:
+        os.environ[k] = v
 check("a Hyprland signature left in a Plasma session does not stop it",
       not gp.inside_hyprland({"HYPRLAND_INSTANCE_SIGNATURE": "live", "XDG_CURRENT_DESKTOP": "KDE"})
       and not gp.inside_hyprland({"HYPRLAND_INSTANCE_SIGNATURE": "gone", "XDG_RUNTIME_DIR": hyprrun})
