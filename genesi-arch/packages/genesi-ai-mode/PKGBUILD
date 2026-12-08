@@ -1756,7 +1756,16 @@ pkgver=1.0.0
 # pkgrel 218: no change of its own. It bundles the island card from
 # genesi-caelestia-shell, whose rebuild for sndio 1.11 (pkgrel 66) changed
 # that directory; rebuilt alongside so the two stay in step.
-pkgrel=218
+# pkgrel 219: Z-Image in the Image page (user report). (1) Every Z-Image
+# Turbo LoRA from Hugging Face read as "unknown base" and was never offered:
+# the detector only looked for the refiner blocks, which ai-toolkit (most of
+# them), kohya and diffusers LoRAs do not touch. It now reads the main
+# `layers.N` attention / feed-forward / adaLN tensors in every prefix sd.cpp
+# maps, tells Lumina 2 (same layout, other width) apart, and re-reads LoRAs
+# already imported as unknown. (2) Z-Image has no reference-picture input
+# (text-only training), so Generate showed nothing at all; it now says why
+# and offers "Start from a picture" (img2img in Edit). ci/zimage-lora-test.py.
+pkgrel=219
 pkgdesc='Genesi OS AI Mode - adaptive, reversible local-AI optimizer (CPU/GPU/power) + Plasma 6 widget + monitor app'
 arch=('any')
 url='https://github.com/Genesi-OS/GenesiOS'

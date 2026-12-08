@@ -351,6 +351,21 @@ Item {
         if (mode === "generate") return maxRefs() > 1 ? maxRefs() : 0
         return 0
     }
+    // Why the reference slots are missing, in words: a model trained on text
+    // alone (Z-Image, Chroma, SDXL...) has no input for reference pictures --
+    // sd.cpp would hand it the latents and it would ignore them or garble the
+    // result -- but most of them can still REDRAW one picture (img2img).
+    function refNote(m) {
+        var name = m ? m.name : tr("This model", "Esse modelo")
+        var others = tr("To combine pictures — \"the jacket from image 2\" — pick Qwen-Image-Edit (up to 3 pictures) or FLUX.2 klein (up to 4).",
+                        "Pra combinar imagens — \"a jaqueta da imagem 2\" — escolha o Qwen-Image-Edit (até 3 imagens) ou o FLUX.2 klein (até 4).")
+        if (mode === "edit")
+            return tr("This model works from one picture. ", "Esse modelo trabalha com uma imagem só. ") + others
+        if (m && has(m.caps, "img2img"))
+            return tr(name + " takes no reference pictures: it was trained on text alone. It can start from ONE picture of yours and redraw it as you describe (\"How much to change\" sets how far it goes). ",
+                      name + " não aceita imagens de referência: foi treinado só com texto. Ele pode partir de UMA imagem sua e redesenhar do jeito que você descrever (\"Quanto mudar\" diz o quanto). ") + others
+        return tr(name + " takes no pictures at all, only text. ", name + " não aceita imagens, só texto. ") + others
+    }
     function refNumber(i) { return i + (mode === "edit" ? 2 : 1) }
     function addRef(url) {
         if (extraRefs.length >= refSlots()) return
@@ -1041,8 +1056,11 @@ Item {
                 }
 
                 // ── reference pictures, for the editors that take several ──
+                // Shown in Generate even when the model takes none: hiding it
+                // left Z-Image Turbo users with "nowhere to attach a picture"
+                // and no idea why -- so say why, and offer what it CAN do.
                 ColumnLayout {
-                    visible: root.mode === "edit" || (root.mode === "generate" && root.refSlots() > 0)
+                    visible: root.mode === "edit" || root.mode === "generate"
                     Layout.fillWidth: true
                     spacing: 6
                     RowLayout {
@@ -1062,8 +1080,15 @@ Item {
                         visible: root.refSlots() === 0
                         Layout.fillWidth: true; wrapMode: Text.WordWrap
                         color: appTheme.textMid; font.pixelSize: 11
-                        text: root.tr("This model works from one picture. To add references — \"the jacket from image 2\" — pick Qwen-Image-Edit (up to 3 pictures) or FLUX.2 klein (up to 4).",
-                                      "Esse modelo trabalha com uma imagem só. Pra usar referências — \"a jaqueta da imagem 2\" — escolha o Qwen-Image-Edit (até 3 imagens) ou o FLUX.2 klein (até 4).")
+                        text: root.refNote(root.activeModel())
+                    }
+                    // ...and when it can redraw a picture (img2img), the way in.
+                    GButton {
+                        visible: root.mode === "generate" && root.refSlots() === 0
+                                 && !!root.activeModel() && root.has(root.activeModel().caps, "img2img")
+                        theme: appTheme; kind: "ghost"; iconSource: "image"
+                        text: root.tr("Start from a picture", "Partir de uma imagem")
+                        onClicked: pickDialog.open()
                     }
                     Flow {
                         visible: root.refSlots() > 0

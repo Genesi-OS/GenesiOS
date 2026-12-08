@@ -2027,8 +2027,8 @@ def detect_lora_family(path):
         return "flux"
     if "img_mod" in joined or "txt_mlp" in joined or "img_mlp" in joined:
         return "qwen"
-    if "context_refiner" in joined or "noise_refiner" in joined:
-        return "zimage"
+    if "context_refiner" in joined or "noise_refiner" in joined or _ZIMAGE_LORA.search(joined):
+        return zimage_lora_check(path)
     if "lora_unet_down_blocks_" in joined or "lora_te_text_model" in joined:
         # SDXL's unet has up to 10 transformer blocks per attention; SD 1.5 has one.
         if re.search(r"transformer_blocks_[2-9]", joined):
@@ -2040,6 +2040,41 @@ def detect_lora_family(path):
     if _WAN_LORA.search(joined):
         return wan_lora_size(path)
     return ""
+
+
+# Z-Image's DiT blocks are `layers.N` with `attention.{to_q,to_k,to_v,to_out.0}`
+# (diffusers names) or `attention.{qkv,out}` (the original/ComfyUI names),
+# `feed_forward.w1..w3` and `adaLN_modulation.0`. The refiners (noise_/
+# context_refiner) used to be the only thing looked for, but almost no
+# trainer touches them: ai-toolkit -- most Z-Image Turbo LoRAs on Hugging
+# Face -- writes only `diffusion_model.layers.N...`, some are feed-forward
+# only, and kohya/musubi write `lora_unet_layers_N_attention_to_q`. All of
+# these read as "unknown base" and were never offered. sd.cpp maps every one
+# of these prefixes (diffusion_model. / transformer. / lora_unet_).
+_ZIMAGE_LORA = re.compile(r"(?m)^(?:diffusion_model\.|model\.diffusion_model\.|transformer\.|base_model\.model\.|lora_unet_|lycoris_)?"
+                          r"layers[._]\d+[._](?:attention[._](?:to_q|to_k|to_v|to_out|qkv|out)[._]"
+                          r"|feed_forward[._]w[123][._]|adaLN_modulation[._])")
+# Z-Image's hidden size is 3840; Lumina-Image 2.0 has the same block layout
+# at 2304 and its LoRAs would not load on Z-Image.
+ZIMAGE_DIM = 3840
+LUMINA2_DIM = 2304
+
+
+def zimage_lora_check(path):
+    """'zimage', or '' for a same-layout LoRA of another width (Lumina 2)."""
+    try:
+        header = _safetensors_header(path)
+    except (OSError, ValueError, struct.error):
+        return "zimage"
+    dims = set()
+    for key, meta in header.items():
+        if isinstance(meta, dict) and re.search(r"attention[._](?:to_q|qkv|to_out|out)[._]", key):
+            shape = meta.get("shape") or []
+            if len(shape) == 2:
+                dims.update(shape)
+    if LUMINA2_DIM in dims and ZIMAGE_DIM not in dims:
+        return ""
+    return "zimage"
 
 
 _WAN_LORA = re.compile(r"(?m)(?:^|^diffusion_model\.|^transformer\.|^model\.diffusion_model\.)"
@@ -2108,8 +2143,23 @@ def resolve_loras(m, mode, specs, out):
 def cmd_lora(args, out):
     if args.action == "list":
         items = load_loras()
+        relearned = False
         for x in items:
-            x["present"] = os.path.isfile(os.path.join(models_dir(), x.get("file", "")))
+            path = os.path.join(models_dir(), x.get("file", ""))
+            x["present"] = os.path.isfile(path)
+            # A LoRA imported while the detector did not know its layout
+            # (Z-Image before pkgrel 219) kept "unknown base" for good: look
+            # again, so the user does not have to import it a second time.
+            if x["present"] and not x.get("family"):
+                try:
+                    fam = detect_lora_family(path)
+                except (OSError, ValueError, struct.error):
+                    fam = ""
+                if fam:
+                    x["family"] = fam
+                    relearned = True
+        if relearned:
+            save_loras([{k: v for k, v in x.items() if k != "present"} for x in items])
         out.data(items)
         return 0
     if args.action == "remove":
