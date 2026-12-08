@@ -677,11 +677,13 @@ def build_video_argv(engine, m, v, s, prompt, out_path, width, height, frames, s
         argv += ["--flow-shift", str(s["flow_shift"])]
     if s["sigmas"]:
         argv += ["--sigmas", s["sigmas"]]
-    if vid.get("moe"):
-        # The high-noise expert is a second model with its own sampler
-        # settings; left unset it would run at its defaults, not ours. The
-        # split between the two is upstream's automatic boundary: --steps is
-        # the TOTAL.
+    if vid.get("moe") and img.engine_supports("--high-noise-cfg-scale"):
+        # Engine 929: the high-noise expert is a second model with its own
+        # sampler settings; left unset it would run at its defaults, not ours.
+        # Engine 1204 shares one sampler and cfg between the two experts and
+        # REFUSES these flags -- so they go only to an engine that lists them.
+        # The split between the two is upstream's automatic boundary: --steps
+        # is the TOTAL.
         argv += ["--high-noise-sampling-method", s["sampler"] or "euler",
                  "--high-noise-cfg-scale", str(s["cfg"])]
     if mode in ("i2v", "flf2v", "extend", "r2v") and image:

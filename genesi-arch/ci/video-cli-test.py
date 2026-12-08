@@ -291,6 +291,8 @@ fake.write_text(r'''
 import json, os, struct, sys
 argv = sys.argv[1:]
 open(%r, "a").write(json.dumps(argv) + "\n")
+if "--help" in argv:
+    print(os.environ.get("GENESI_FAKE_HELP", "")); sys.exit(0)
 if "--list-devices" in argv:
     print("Vulkan0\tFake GPU\nCPU\tFake CPU"); sys.exit(0)
 out = argv[argv.index("-o") + 1]
@@ -348,6 +350,9 @@ fake_probe = tmp / "fake_ffprobe.py"
 fake_probe.write_text('import json\nprint(json.dumps({"streams": [{"width": 1280, "height": 720, '
                       '"r_frame_rate": "24/1"}], "format": {"duration": "2.0"}}))\n')
 os.environ["GENESI_SD_CLI"] = str(fake)
+# What the stand-in lists in --help: engine 929's high-noise flags by default.
+OLD_HELP = "  --high-noise-sampling-method  --high-noise-cfg-scale  --high-noise-steps  --steps"
+os.environ["GENESI_FAKE_HELP"] = OLD_HELP
 img.ollama_unload_all = lambda: 0
 
 
@@ -439,7 +444,19 @@ check(opt(a, "--high-noise-diffusion-model") == img.component_path("wan22-i2v-hi
       and opt(a, "--diffusion-model") == img.component_path("wan22-i2v-lo-q3km"),
       "Wan2.2 A14B gets its high-noise and low-noise experts", a)
 check(opt(a, "--high-noise-cfg-scale") == "1.0" and opt(a, "--high-noise-sampling-method") == "euler",
-      "the high-noise expert runs at the same cfg and sampler (not upstream's defaults)", a)
+      "engine 929: the high-noise expert runs at the same cfg and sampler (not upstream's defaults)", a)
+# Engine 1204 shares one sampler between the experts and refuses the flags.
+os.environ["GENESI_FAKE_HELP"] = "  --high-noise-diffusion-model  --high-noise-steps  --steps"
+engine_cache = Path(img.cache_dir()) / "engine.json"
+engine_cache.unlink(missing_ok=True)
+rc, ev = run(mod, "generate", "--model", "wan22-i2v-a14b", "--mode", "i2v", "--prompt", "she smiles",
+             "--image", str(src), "--turbo")
+a2 = last_argv()
+check(rc == 0 and "--high-noise-cfg-scale" not in a2 and "--high-noise-sampling-method" not in a2
+      and opt(a2, "--high-noise-diffusion-model"),
+      "engine 1204: no --high-noise-cfg-scale / -sampling-method (it refuses them)", a2)
+os.environ["GENESI_FAKE_HELP"] = OLD_HELP
+engine_cache.unlink(missing_ok=True)
 pr = opt(a, "-p")
 check("<lora:wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise:1>" in pr
       and "<lora:|high_noise|wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise:1>" in pr
@@ -892,6 +909,11 @@ except (urllib.error.URLError, OSError) as e:
     upstream = None
 
 if upstream:
+    # Build every argv the way it is built against THE PINNED engine: the
+    # tool asks the engine which flags it lists, so the stand-in lists the
+    # pinned commit's.
+    os.environ["GENESI_FAKE_HELP"] = " ".join(sorted(set(re.findall(r'"(--[a-z0-9][a-z0-9_-]*)"', upstream))))
+    (Path(img.cache_dir()) / "engine.json").unlink(missing_ok=True)
     flags = set()
     for m in mod.VIDEO_MODELS:
         for v in m["variants"]:

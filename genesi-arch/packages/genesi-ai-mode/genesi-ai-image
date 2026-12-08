@@ -92,6 +92,23 @@ def C(file, url, size, sha256=""):
 
 # ── every file any model needs ───────────────────────────────────────────────
 COMPONENTS = {
+    # MOSS-Image (needs the engine at build 1204+). The VAE is FLUX.2's, the
+    # same file klein uses; Qwen3.5 brings its own tokenizer.json, which the
+    # engine must be handed -- its vocabulary differs from the embedded one.
+    "moss-sft-q4k": C("MOSS-Image-SFT-Q4_K.gguf", HF + "leejet/MOSS-Image-SFT-GGUF/resolve/main/MOSS-Image-SFT-Q4_K.gguf", 3327400800, "902dbb0364d8b313cd91792b3cfe7c87b987386f0c5414986f3f1027b82b2225"),
+    "moss-sft-q6k": C("MOSS-Image-SFT-Q6_K.gguf", HF + "leejet/MOSS-Image-SFT-GGUF/resolve/main/MOSS-Image-SFT-Q6_K.gguf", 4553644896, "122876a8bbb1a03fe748ee278b643641d503da731ed06e3445d17f574b11d7ca"),
+    "moss-sft-q8": C("MOSS-Image-SFT-Q8_0.gguf", HF + "leejet/MOSS-Image-SFT-GGUF/resolve/main/MOSS-Image-SFT-Q8_0.gguf", 5705571168, "740040af6492ae5f951d5b7a8cb56927c1a02e64696f4bd4bd124bb798ce5635"),
+    "qwen35-9b-q4km": C("Qwen3.5-9B-Q4_K_M.gguf", HF + "unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf", 5680522464, "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"),
+    "qwen35-9b-mmproj": C("Qwen3.5-9B-mmproj-BF16.gguf", HF + "unsloth/Qwen3.5-9B-GGUF/resolve/main/mmproj-BF16.gguf", 921705024, "853698ce7aa6c7ba732478bad280240969ddf7b0fcbf93900046f63903a83383"),
+    "moss-tokenizer": C("moss-image-tokenizer.json", HF + "OpenMOSS-Team/MOSS-Image-Base/resolve/main/tokenizer/tokenizer.json", 19989325, "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523"),
+    "moss-edit-lora": C("moss-edit-armV5.safetensors", HF + "akhaliq/MOSS-Image-Edit-HQ/resolve/main/armV5-moss-edit-lora.safetensors", 495529280, "5f17fd0a8e7ef3080601e5cd161b70288a635659a5f9afb6b27aaf3d1b895273"),
+    "qwen21-q3k": C("qwen_image_2.1-Q3_K.gguf", HF + "leejet/Qwen-Image-2.1-GGUF/resolve/main/qwen_image_2.1-Q3_K.gguf", 3270553632, "5a6352cb450d334ba17a9d18c7fd8c3e774799245b9da0f963ce0c6624deb758"),
+    "qwen21-q4k": C("qwen_image_2.1-Q4_K.gguf", HF + "leejet/Qwen-Image-2.1-GGUF/resolve/main/qwen_image_2.1-Q4_K.gguf", 4197494816, "29f9c83c249ff0292fb2943fceddfa2319b446601866c82a4f8be062abea72c2"),
+    "qwen21-q6k": C("qwen_image_2.1-Q6_K.gguf", HF + "leejet/Qwen-Image-2.1-GGUF/resolve/main/qwen_image_2.1-Q6_K.gguf", 5996851232, "1c51d1a8e6cf2b215719dea0c4f0f4cbfff9214a1c7571e57913f57d6a9c3c12"),
+    "qwen21-q8": C("qwen_image_2.1-Q8_0.gguf", HF + "leejet/Qwen-Image-2.1-GGUF/resolve/main/qwen_image_2.1-Q8_0.gguf", 7687155744, "f8b244b00937f0e444a40dbf7866460871b89b30142594973b6012d1b471dc0a"),
+    "qwen21-vae": C("qwen_image_2.1_vae_bf16.safetensors", HF + "Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors", 675509688, "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9"),
+    "qwen3vl-8b-q4km": C("Qwen3VL-8B-Instruct-Q4_K_M.gguf", HF + "Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q4_K_M.gguf", 5027784800, "67d1659bfe71b89d50b45a4ad1a9e5b997e5bb16ce5da66a6a6167abd569e9e2"),
+    "qwen3vl-8b-mmproj": C("mmproj-Qwen3VL-8B-Instruct-F16.gguf", HF + "Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-8B-Instruct-F16.gguf", 1159029824, "ca524100ebf825c9a870db1c580d03879e0da0ab2541697e2458e64891cf9d38"),
     # FLUX.2 klein
     "flux2-klein-4b-q4": C("flux-2-klein-4b-Q4_0.gguf", HF + "leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_0.gguf", 2460378560, "d1023499ef3f2f82ff7c50e6778495195c1b6cc34835741778868428111f9ff4"),
     "flux2-klein-4b-q8": C("flux-2-klein-4b-Q8_0.gguf", HF + "leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q8_0.gguf", 4300629440, "0bba6951258ec8f92d51114a8fa13e66828297bfff58a738f52729b3ef66fa28"),
@@ -142,7 +159,7 @@ COMPONENTS = {
 # sd-cli flag for each role a file can play.
 PART_FLAGS = {"diffusion": "--diffusion-model", "model": "-m", "vae": "--vae",
               "llm": "--llm", "llm_vision": "--llm_vision", "t5xxl": "--t5xxl",
-              "upscale": "--upscale-model"}
+              "upscale": "--upscale-model", "tokenizer": "--tokenizer"}
 
 T = lambda en, pt: {"en": en, "pt": pt}
 
@@ -261,6 +278,57 @@ MODELS = [
                      "model_args": "chroma_use_dit_mask=false"},
         "turbo": {}, "recommended": False,
     },
+    # ── MOSS-Image (engine 1204+) ────────────────────────────────────────
+    {
+        "id": "moss-image", "name": "MOSS-Image", "family": "moss",
+        "summary": T("Sharp, well-composed pictures and readable text, from a 5B model with a 9B text reader. Takes a negative prompt.",
+                     "Imagens nítidas e bem compostas, com texto legível, de um modelo 5B com um leitor de texto 9B. Aceita prompt negativo."),
+        "license": "Apache-2.0", "caps": ["generate"], "tags": ["photo", "text", "heavy"],
+        "parts": {"vae": "flux2-vae", "llm": "qwen35-9b-q4km", "tokenizer": "moss-tokenizer"},
+        "variants": [{"id": "q4", "label": "Q4_K", "parts": {"diffusion": "moss-sft-q4k"}},
+                     {"id": "q6", "label": "Q6_K", "parts": {"diffusion": "moss-sft-q6k"}},
+                     {"id": "q8", "label": "Q8_0", "parts": {"diffusion": "moss-sft-q8"}}],
+        "defaults": {"steps": 20, "cfg": 3.0, "sampler": "euler", "scheduler": "discrete", "base": 1024},
+        "turbo": {}, "min_ram_gb": 16, "min_engine": 1204, "recommended": False,
+    },
+    {
+        "id": "moss-image-edit", "name": "MOSS-Image Edit", "family": "moss",
+        "summary": T("MOSS-Image as an instruction editor (\"change the sign to say OPEN\"), with the HQ edit LoRA. Reads the picture with Qwen3.5's vision.",
+                     "O MOSS-Image como editor por instrução (\"muda a placa pra ABERTO\"), com a LoRA de edição HQ. Lê a imagem com a visão do Qwen3.5."),
+        "license": "Apache-2.0", "caps": ["edit"], "tags": ["edit", "text", "heavy"],
+        "parts": {"vae": "flux2-vae", "llm": "qwen35-9b-q4km", "llm_vision": "qwen35-9b-mmproj",
+                  "tokenizer": "moss-tokenizer"},
+        "variants": [{"id": "q4", "label": "Q4_K", "parts": {"diffusion": "moss-sft-q4k"}},
+                     {"id": "q6", "label": "Q6_K", "parts": {"diffusion": "moss-sft-q6k"}},
+                     {"id": "q8", "label": "Q8_0", "parts": {"diffusion": "moss-sft-q8"}}],
+        "defaults": {"steps": 20, "cfg": 3.0, "sampler": "euler", "scheduler": "discrete", "base": 1024},
+        # Not a user choice: without this LoRA MOSS ignores the picture.
+        "lora": {"file": "moss-edit-lora", "weight": 1.0},
+        # identity 1: nobody has measured how well MOSS keeps a face yet; it
+        # ranks below the editors that were (klein 9B, Qwen-Image-Edit).
+        "turbo": {}, "min_ram_gb": 16, "min_engine": 1204, "recommended": False,
+        "identity": 1, "max_refs": 3,
+    },
+    {
+        "id": "qwen-image-21", "name": "Qwen-Image 2.1", "family": "qwen21",
+        "summary": T("Best at keeping a face the same across pictures, and edits from up to 4 reference pictures. Also generates. Research licence: not for commercial use.",
+                     "O melhor em manter o mesmo rosto entre imagens, e edita a partir de até 4 imagens de referência. Também gera. Licença de pesquisa: não para uso comercial."),
+        "license": "Qwen Research (non-commercial)", "caps": ["generate", "edit"],
+        "tags": ["edit", "photo", "text", "noncommercial", "heavy"],
+        # Its own VAE (the Qwen-Image 2512 one does not fit) and Qwen3-VL-8B;
+        # the vision projector is what lets it read the reference pictures.
+        "parts": {"vae": "qwen21-vae", "llm": "qwen3vl-8b-q4km", "llm_vision": "qwen3vl-8b-mmproj"},
+        "variants": [{"id": "q3", "label": "Q3_K", "parts": {"diffusion": "qwen21-q3k"}},
+                     {"id": "q4", "label": "Q4_K", "parts": {"diffusion": "qwen21-q4k"}},
+                     {"id": "q6", "label": "Q6_K", "parts": {"diffusion": "qwen21-q6k"}},
+                     {"id": "q8", "label": "Q8_0", "parts": {"diffusion": "qwen21-q8"}}],
+        # sd.cpp picks the resolution-dependent flow schedule itself: no flow_shift.
+        "defaults": {"steps": 30, "cfg": 6.0, "sampler": "euler", "base": 1024},
+        # identity 4: the best face match of the editors measured (above
+        # Qwen-Image-Edit 2511 and klein 9B in the published comparisons).
+        "turbo": {}, "min_ram_gb": 16, "min_engine": 1204, "recommended": False,
+        "identity": 4, "max_refs": 4,
+    },
     {
         "id": "qwen-image", "name": "Qwen-Image 2512", "family": "qwen",
         "summary": T("Best at text in images (posters, signs, any language) and complex scenes. 20B — needs 32 GB of RAM.",
@@ -336,7 +404,7 @@ IMPORT_DEFAULTS = {
 # with mixed results -- the page says so.
 LORA_FAMILIES = {
     "sdxl": ["sdxl"], "sd15": ["sd15"], "chroma": ["flux"], "flux2": ["flux"],
-    "qwen": ["qwen"], "zimage": ["zimage"],
+    "qwen": ["qwen"], "zimage": ["zimage"], "moss": ["moss"], "qwen21": ["qwen21"],
 }
 LORA_PREFIX = "userlora-"
 
@@ -535,7 +603,8 @@ def engine_info():
     try:
         with open(cache) as fh:
             c = json.load(fh)
-        if c.get("stamp") == stamp:
+        # v2 added build + flags: an older cache entry is re-probed once.
+        if c.get("stamp") == stamp and c.get("v") == 2:
             return c["info"]
     except (OSError, ValueError, KeyError):
         pass
@@ -563,13 +632,56 @@ def engine_info():
                 break
         except (OSError, subprocess.SubprocessError):
             break
-    info = {"installed": True, "backend": backend, "devices": devices, "package": pkg}
+    info = {"installed": True, "backend": backend, "devices": devices, "package": pkg,
+            "build": _engine_build(pkg), "flags": _engine_flags(engine)}
     try:
         with open(cache, "w") as fh:
-            json.dump({"stamp": stamp, "info": info}, fh)
+            json.dump({"v": 2, "stamp": stamp, "info": info}, fh)
     except OSError:
         pass
     return info
+
+
+def _engine_build(pkg):
+    """The upstream build number of the installed engine (pkgver 1204 ->
+    1204), 0 when it cannot be told. The engine and this tool reach a machine
+    through DIFFERENT repos ([genesi-image] and [genesi]), so either can be
+    newer than the other for a while: everything here must work with both."""
+    if not pkg:
+        return 0
+    try:
+        r = subprocess.run(["pacman", "-Q", pkg], capture_output=True, text=True, timeout=10)
+        m = re.match(r"^\S+\s+(?:\d+:)?(\d+)", (r.stdout or "").strip())
+        return int(m.group(1)) if m else 0
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return 0
+
+
+def _engine_flags(engine):
+    """Every --flag the installed sd-cli lists in its --help. Flags come and
+    go between builds (929 had --high-noise-cfg-scale, 1204 shares one
+    sampler between Wan's two experts and refuses it): ask, do not assume."""
+    try:
+        r = subprocess.run(engine_argv(engine) + ["--help"], capture_output=True,
+                           text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return sorted(set(re.findall(r"(?<![\w-])(--[a-z0-9][a-z0-9_-]*)", (r.stdout or "") + (r.stderr or ""))))
+
+
+def engine_supports(flag):
+    """True when the installed engine lists `flag` -- or when it could not
+    be asked (no --help output): then the old behaviour stands."""
+    flags = engine_info().get("flags") or []
+    return not flags or flag in flags
+
+
+def engine_too_old(m):
+    """The build a model needs, when the installed engine is older; else 0.
+    An engine whose build cannot be told is not held back."""
+    need = int(m.get("min_engine") or 0)
+    have = int(engine_info().get("build") or 0)
+    return need if need and have and have < need else 0
 
 
 # ── catalog / install state ──────────────────────────────────────────────────
@@ -679,6 +791,16 @@ def turbo_loras(m):
     return [t[k] for k in ("lora", "lora_high") if t.get(k)]
 
 
+def model_loras(m):
+    """Every LoRA file a model downloads: its Turbo ones and the one that is
+    part of the model itself (MOSS-Image Edit's)."""
+    ids = list(turbo_loras(m))
+    own = (m.get("lora") or {}).get("file")
+    if own and own not in ids:
+        ids.append(own)
+    return ids
+
+
 def variant_downloads(m, v):
     """Component ids this variant has to download (the source of a
     conversion included, since the conversion needs it)."""
@@ -693,7 +815,7 @@ def variant_downloads(m, v):
         for ref in v.get("parts", {}).values():
             if not os.path.isabs(ref) and ref not in ids:
                 ids.append(ref)
-    for lora in turbo_loras(m):
+    for lora in model_loras(m):
         if lora not in ids:
             ids.append(lora)
     return ids
@@ -706,7 +828,8 @@ def variant_ready(m, v):
                 return False
         elif not component_ready(ref):
             return False
-    return True
+    own = (m.get("lora") or {}).get("file")
+    return not own or component_ready(own)
 
 
 def turbo_ready(m):
@@ -800,6 +923,8 @@ def model_state(m, vram_mb=None):
         "min_ram_gb": m.get("min_ram_gb", 0),
         "identity": m.get("identity", 0),
         "max_refs": max_refs(m),
+        "min_engine": int(m.get("min_engine") or 0),
+        "engine_too_old": bool(engine_too_old(m)),
         "lora_families": LORA_FAMILIES.get(m.get("family", ""), []),
         "turbo": {"kind": ("lora" if (m.get("turbo") or {}).get("lora")
                            else (m.get("turbo") or {}).get("cache") and "cache" or "warm"),
@@ -1047,6 +1172,10 @@ def gen_settings(m, mode, turbo, steps=0, cfg=None, negative=None, strength=None
         s["cfg"] = t.get("cfg", s["cfg"])
     elif turbo and t.get("cache"):
         s["cache"] = t["cache"]
+    # A LoRA that is part of the model (MOSS-Image Edit): always on.
+    own = m.get("lora") or {}
+    if own.get("file") and component_ready(own["file"]):
+        s["loras"].append((component_path(own["file"]), float(own.get("weight", 1.0))))
     if steps:
         s["steps"] = steps
     if cfg is not None:
@@ -1104,7 +1233,8 @@ def build_upscale_argv(engine, m, v, src, out_path):
 
 # A progress bar from sd-cli's pretty_progress: "|====>   | 3/4 - 1.23s/it".
 # The SAME printer also draws the model-loading bar, in bytes per second.
-_PROG = re.compile(r"(\d+)/(\d+) - ([\d.]+)\s*(s/it|it/s|[KMG]B/s)")
+# Engine 1204 pads the speed to a fixed width ("4/4 -  15.39s/it").
+_PROG = re.compile(r"(\d+)/(\d+) -\s*([\d.]+)\s*(s/it|it/s|[KMG]B/s)")
 _OOM = re.compile(r"out of memory|outofdevicememory|cudamalloc failed|failed to allocate|"
                   r"cannot allocate|vk::.*memory|not enough memory|alloc.*failed", re.I)
 _GENERIC = re.compile(r"generate failed|new_sd_ctx_t failed|generate_image failed", re.I)
@@ -1165,6 +1295,10 @@ class ProgressParser:
                 return {"kind": "progress", "phase": "convert", "step": step,
                         "steps": steps, "sec_per_step": None}
             phase = "load"
+        elif self.phase == "decode":
+            # VAE tiling draws its own steps bar after sampling; it is part of
+            # finishing, not a second round of drawing.
+            return {"kind": "phase", "phase": "decode"}
         else:
             phase = "upscale" if self.phase == "upscale" else "sample"
         if phase == "sample":
@@ -1182,14 +1316,19 @@ class ProgressParser:
         if bar:
             return bar
         low = line.lower()
-        if "[error" in low or "error:" in low or " failed" in low:
-            self.errors.append(re.sub(r"^\[[A-Z]+\s*\]\s*(\S+:\d+\s*-\s*)?", "", line)[:300])
+        if "[error" in low or low.startswith("[e]") or "error:" in low or " failed" in low:
+            # Engine 929 starts a line "[ERROR] file.cpp:12 - "; 1204 ends it
+            # " --- file.cpp:12". Neither is part of the reason.
+            msg = re.sub(r"^\[[A-Z]+\s*\]\s*(\S+:\d+\s*-\s*)?", "", line)
+            self.errors.append(re.sub(r"\s+---\s+\S+:\d+\s*$", "", msg)[:300])
         if _OOM.search(line):
             self.oom = True
         # The prompt has been through the text model: sampling is next.
-        if "condition" in low and "completed" in low:
+        # 929 says "get_learned_condition completed", 1204 "encode_prompt completed".
+        if ("condition" in low or "encode_prompt" in low) and "completed" in low:
             return {"kind": "phase", "phase": "encode"}
-        if "sampling completed" in low:
+        # 929: "sampling completed"; 1204: "sample completed in 12.3 s".
+        if "sampling completed" in low or "sample completed" in low:
             self.phase = "decode"
             return {"kind": "phase", "phase": "decode"}
         if "upscaling from" in low or ("upscal" in low and "loading" in low):
@@ -2027,6 +2166,8 @@ def detect_lora_family(path):
         return "flux"
     if "img_mod" in joined or "txt_mlp" in joined or "img_mlp" in joined:
         return "qwen"
+    if _MOSS_LORA.search(joined):
+        return "moss"
     if "context_refiner" in joined or "noise_refiner" in joined or _ZIMAGE_LORA.search(joined):
         return zimage_lora_check(path)
     if "lora_unet_down_blocks_" in joined or "lora_te_text_model" in joined:
@@ -2054,6 +2195,10 @@ def detect_lora_family(path):
 _ZIMAGE_LORA = re.compile(r"(?m)^(?:diffusion_model\.|model\.diffusion_model\.|transformer\.|base_model\.model\.|lora_unet_|lycoris_)?"
                           r"layers[._]\d+[._](?:attention[._](?:to_q|to_k|to_v|to_out|qkv|out)[._]"
                           r"|feed_forward[._]w[123][._]|adaLN_modulation[._])")
+# MOSS-Image's own LoRA layout: `layers.N.proj.{q,k,v,o,ffn_up_gate,ffn_down}`
+# (read from the HQ edit LoRA and Comfy-Org's edit LoRA).
+_MOSS_LORA = re.compile(r"(?m)^(?:diffusion_model\.|transformer\.|lora_unet_)?layers[._]\d+[._]proj[._]"
+                        r"(?:q|k|v|o|ffn_up_gate|ffn_down)[._]")
 # Z-Image's hidden size is 3840; Lumina-Image 2.0 has the same block layout
 # at 2304 and its LoRAs would not load on Z-Image.
 ZIMAGE_DIM = 3840
@@ -2310,7 +2455,7 @@ def _in_use_by_others(skip_model, skip_variant):
                              for r in variant_downloads(other, v) if not os.path.isabs(r))
             if st_ready or st_partial:
                 keep.update(r for r in variant_parts(other, v).values() if not os.path.isabs(r))
-                keep.update(turbo_loras(other))
+                keep.update(model_loras(other))
     return keep
 
 
@@ -2340,7 +2485,7 @@ def cmd_remove(args, out):
                 continue
             if ref not in keep:
                 targets.append(component_path(ref))
-        for lora in turbo_loras(m):
+        for lora in model_loras(m):
             if lora not in keep and not args.variant:
                 targets.append(component_path(lora))
         for p in set(targets):
@@ -2380,6 +2525,11 @@ def cmd_generate(args, out):
                          "img2img" if args.ref else "generate")
     if mode not in m["caps"]:
         out.event("error", text="%s cannot %s" % (m["name"], mode))
+        return 2
+    if engine_too_old(m):
+        out.event("error", code="engine-too-old",
+                  text="%s needs the image engine at build %d or newer; update it with "
+                       "sudo pacman -Syu" % (m["name"], engine_too_old(m)))
         return 2
     v = pick_variant(m, args.variant)
     if not v or not variant_ready(m, v):

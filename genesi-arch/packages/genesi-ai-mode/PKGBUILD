@@ -1765,7 +1765,18 @@ pkgver=1.0.0
 # already imported as unknown. (2) Z-Image has no reference-picture input
 # (text-only training), so Generate showed nothing at all; it now says why
 # and offers "Start from a picture" (img2img in Edit). ci/zimage-lora-test.py.
-pkgrel=219
+# pkgrel 220: ready for the image engine at build 1204, and MOSS-Image.
+# The engine and this package update through different repos, so the tools
+# now ask the installed engine its build (package version) and its flags
+# (--help): the Video page sends Wan2.2's --high-noise-* sampler flags only to
+# an engine that lists them (1204 shares one sampler and refuses them), and a
+# model needing a newer engine is refused up front, with the reason on the
+# page. New: MOSS-Image (generate) and MOSS-Image Edit (with the HQ edit LoRA
+# always on), Qwen3.5 9B text encoder + its tokenizer.json (--tokenizer); MOSS
+# LoRAs are recognized. Also Qwen-Image 2.1 (generate + edit, up to 4
+# references, its own VAE + Qwen3-VL-8B; research licence, shown on the card),
+# first among the editors for keeping faces. ci/image-engine-compat-test.py.
+pkgrel=220
 pkgdesc='Genesi OS AI Mode - adaptive, reversible local-AI optimizer (CPU/GPU/power) + Plasma 6 widget + monitor app'
 arch=('any')
 url='https://github.com/Genesi-OS/GenesiOS'

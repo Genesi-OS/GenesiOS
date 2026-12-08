@@ -27,14 +27,18 @@
 # next to the executable, and /proc/self/exe resolves the /usr/bin symlink to
 # /usr/lib/genesi-sd-cpp -- which is where the variants are.
 pkgname=genesi-sd-cpp
-# The upstream build number of the pinned commit (tag master-929-3f8527a).
+# The upstream build number of the pinned commit (tag master-1204-682da3a).
 # Static on purpose -- see the pkgver() note in genesi-llama-cpp-cuda: a
 # pkgver() that disagrees with this line makes makepkg reset pkgrel.
-pkgver=929
-# pkgrel 2: sd-server is shipped again. The Image page's Turbo keeps the model
-# loaded in it between pictures instead of reloading gigabytes of weights for
-# every one -- which was most of each run's time.
-pkgrel=2
+pkgver=1204
+pkgrel=1
+# 1204: the engine moves from 929 (2026-09-27) to 1204 (2026-12-07). What it
+# brings the Image page: MOSS-Image, a CUDA f16 overflow fix in quantized
+# Z-Image, several LoRA-on-GGUF fixes, an OOM retry that halves the VAE tile,
+# a CUDA crash fix at 2048 px, faster Vulkan kernels, and sd-server no longer
+# scanning its working directory. TLS is OFF: it exists for the engine's own
+# model downloads, which genesi-ai-image does itself, and leaving it out keeps
+# the dependencies as they were.
 pkgdesc='stable-diffusion.cpp (Vulkan) — local image generation and editing for Genesi AI Mode'
 arch=('x86_64')
 url='https://github.com/leejet/stable-diffusion.cpp'
@@ -46,7 +50,7 @@ makedepends=('git' 'cmake' 'vulkan-headers' 'shaderc' 'glslang'
 # days) and genesi-ai-image builds its sd-cli command lines against the flags
 # of THIS commit. To move forward: change _commit and pkgver together, and run
 # ci/image-cli-test.py plus one real generation per catalog model.
-_commit=3f8527a46c54ecf4cb4ed6003da8e8982283c73c
+_commit=682da3a5331d58b9b2a42e5374cfef77227441b7
 source=("stable-diffusion.cpp::git+https://github.com/leejet/stable-diffusion.cpp.git#commit=${_commit}"
         "ggml::git+https://github.com/leejet/ggml.git")
 sha256sums=('SKIP'
@@ -79,6 +83,7 @@ build() {
         -DSD_WEBP=OFF \
         -DSD_WEBM=OFF \
         -DSD_SERVER_BUILD_FRONTEND=OFF \
+        -DSD_OPENSSL=OFF \
         -DBUILD_SHARED_LIBS=ON \
         -DSD_BUILD_SHARED_GGML_LIB=ON \
         -DGGML_NATIVE=OFF \

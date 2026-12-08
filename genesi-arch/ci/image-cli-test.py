@@ -266,13 +266,15 @@ check(rc != 0 and "404" in ev[-1].get("text", ""), "an HTTP error is one error e
 fake = tmp / "fake_sd_cli.py"
 argv_log = tmp / "argv.jsonl"
 fake.write_text(r'''
-import json, sys, struct, zlib
+import json, os, sys, struct, zlib
 argv = sys.argv[1:]
 open(%r, "a").write(json.dumps(argv) + "\n")
 def png(w, h):
     raw = b"".join(b"\x00" + b"\x10\x20\x30" * w for _ in range(h))
     c = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
     return b"\x89PNG\r\n\x1a\n" + c(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + c(b"IDAT", zlib.compress(raw)) + c(b"IEND", b"")
+if "--help" in argv:
+    print(os.environ.get("GENESI_FAKE_HELP", "")); sys.exit(0)
 if "--list-devices" in argv:
     print("Vulkan0\tFake GPU\nCPU\tFake CPU"); sys.exit(0)
 out = argv[argv.index("-o") + 1]
@@ -774,6 +776,25 @@ p2 = mod.ProgressParser()
 p2.feed("[ERROR] ggml_vulkan: Device memory allocation of size 1 failed.\n[ERROR] main.cpp:928 - generate failed\n")
 check(p2.oom and "generate failed" not in p2.last_error() and "allocation" in p2.last_error(),
       "the reason is the error BEFORE sd-cli's generic closing line", p2.last_error())
+# Engine 1204 renamed these lines; copied from a real 1204 run (CPU, SDXL, VAE tiling).
+p3 = mod.ProgressParser()
+evs = []
+for chunk in ("\r  |##        |   57/1680 -  42.01MB/s\x1b[K\n",
+              "[I] encode_prompt completed in 22.17 s --- executor.cpp:249\n",
+              "[I] sampling started: method=euler_a, steps=4 --- sampling.cpp:59\n",
+              "\r  |=====>    | 3/4 -  15.57s/it - ETA 00:34\x1b[K\r  |==========| 4/4 -  15.39s/it\x1b[K\n",
+              "[I] sample completed in 119.25 s --- executor.cpp:249\n",
+              "\r  |###       |   5/178 - 112.79MB/s\x1b[K\n",
+              "\r  |======>   | 6/9 -   4.70s/it - ETA 00:15\x1b[K\n",
+              "[I] vae_decode completed in 44.06 s --- executor.cpp:249\n"):
+    evs += p3.feed(chunk)
+ph = [e.get("phase") for e in evs]
+check("encode" in ph and "sample" in ph and "decode" in ph, "engine 1204: encode, sample and decode are recognised", ph)
+check("sample" not in ph[ph.index("decode"):], "engine 1204: the VAE-tiling bar after sampling stays 'finishing'", ph)
+p4 = mod.ProgressParser()
+p4.feed("[E] cannot read model family from '/x.gguf' --- main.cpp:834\n")
+check(p4.last_error() == "cannot read model family from '/x.gguf'", "engine 1204: the source location is cut from the reason",
+      p4.last_error())
 
 # ── against upstream ─────────────────────────────────────────────────────────
 print("== against upstream (network) ==")
@@ -822,7 +843,16 @@ if upstream:
     for f in sorted(flags):
         check('"%s"' % f in upstream, "sd-cli at %s accepts %s" % (commit[:8], f))
     try:
-        sdsrc = fetch(raw + "src/stable-diffusion.cpp")
+        # The sampler/scheduler names table moved (src/stable-diffusion.cpp up
+        # to build 929, src/core/option_types.cpp later). A 404 here used to
+        # SKIP this check silently; now the names must be found somewhere.
+        sdsrc = ""
+        for path in ("src/core/option_types.cpp", "src/stable-diffusion.cpp"):
+            try:
+                sdsrc += fetch(raw + path)
+            except urllib.error.HTTPError:
+                pass
+        check('"euler_a"' in sdsrc, "the pinned commit's sampler names table was found", commit)
         for m in real_models:
             d = m.get("defaults", {})
             for key in ("sampler", "scheduler"):
