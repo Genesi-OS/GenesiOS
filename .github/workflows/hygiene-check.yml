@@ -452,6 +452,14 @@ jobs:
         # Download button that can never work. No network: those are skipped.
         run: python genesi-arch/ci/image-cli-test.py
 
+      - name: Z-Image LoRAs are recognized, and Z-Image says why it takes no references
+        # Real Z-Image LoRA layouts (ai-toolkit `diffusion_model.layers.N`,
+        # fused qkv, feed-forward only, diffusers, kohya) must read as Z-Image
+        # -- they all read as "unknown base" and were never offered -- while
+        # Lumina 2 and the other families keep their answer. The Image page
+        # must explain, not hide, the missing reference slots.
+        run: python genesi-arch/ci/zimage-lora-test.py
+
       - name: the Video page's tool makes clips, and its page loads without a player
         # genesi-ai-video against a stand-in sd-cli that writes a real MJPG
         # .avi and a stand-in ffmpeg: every mode's argv (t2v, i2v, first+last
