@@ -30,8 +30,12 @@ on:
         type: choice
         options: [both, vulkan, cuda]
         default: both
+  # develop builds and test-installs both engines and keeps them as run
+  # artifacts, but never publishes: [genesi-image] has no testing twin, so a
+  # publish from develop would reach every user. A tester installs the
+  # artifact by hand (pacman -U); the merge to main is what publishes.
   push:
-    branches: [main]
+    branches: [main, develop]
     paths:
       - 'genesi-arch/packages/genesi-sd-cpp/**'
       - 'genesi-arch/packages/genesi-sd-cpp-cuda/**'
@@ -260,13 +264,14 @@ jobs:
         with:
           name: pkg-${{ matrix.variant }}
           path: out/*.pkg.tar.zst
-          retention-days: 3
+          retention-days: 14
 
   publish:
     needs: [plan, build]
     # Publish what was built, but never after a failed build: one engine
     # failing must not publish a half-updated repo in the same run.
-    if: needs.build.result == 'success' && (needs.plan.outputs.vulkan == 'true' || needs.plan.outputs.cuda == 'true')
+    # And only from main, manual runs included: see the develop note at the top.
+    if: needs.build.result == 'success' && (needs.plan.outputs.vulkan == 'true' || needs.plan.outputs.cuda == 'true') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     container:
       image: cachyos/cachyos-v3:latest

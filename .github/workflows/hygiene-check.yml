@@ -476,6 +476,14 @@ jobs:
         # must explain, not hide, the missing reference slots.
         run: python genesi-arch/ci/zimage-lora-test.py
 
+      - name: the Image/Video tools work with the old AND the new image engine
+        # genesi-ai-mode and the engine (genesi-sd-cpp) update through different
+        # repos, so either can be newer for a while. Engine 1204 refuses the
+        # --high-noise-* sampler flags 929 needed and adds MOSS-Image, which
+        # 929 cannot load: flags go only to an engine that lists them, and a
+        # model newer than the engine is refused up front with the reason.
+        run: python genesi-arch/ci/image-engine-compat-test.py
+
       - name: the Video page's tool makes clips, and its page loads without a player
         # genesi-ai-video against a stand-in sd-cli that writes a real MJPG
         # .avi and a stand-in ffmpeg: every mode's argv (t2v, i2v, first+last

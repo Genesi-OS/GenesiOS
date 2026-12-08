@@ -262,7 +262,7 @@ Item {
     }
     function familyLabel(f) {
         return ({ "sdxl": "SDXL / Pony / Illustrious", "sd15": "SD 1.5", "flux": "FLUX",
-                  "qwen": "Qwen-Image", "zimage": "Z-Image" })[f] || tr("unknown base", "base desconhecida")
+                  "qwen": "Qwen-Image", "zimage": "Z-Image", "moss": "MOSS-Image" })[f] || tr("unknown base", "base desconhecida")
     }
 
     function phaseText() {
@@ -286,6 +286,9 @@ Item {
         if (busy || !engineReady) return false
         var m = activeModel()
         if (!m || !installedVariant(m)) return false
+        // A model newer than the installed engine (MOSS-Image needs 1204):
+        // say so here rather than fail after loading gigabytes.
+        if (m.engine_too_old) return false
         if (mode !== "generate" && !refPath) return false
         if (mode !== "upscale" && prompt.text.trim().length === 0) return false
         return true
@@ -1672,6 +1675,8 @@ Item {
                     text: {
                         var m = root.activeModel()
                         if (!m || !root.installedVariant(m)) return root.tr("Choose and download a model first.", "Escolha e baixe um modelo primeiro.")
+                        if (m.engine_too_old) return root.tr(m.name + " needs a newer image engine. Update the system (sudo pacman -Syu) and reopen the Monitor.",
+                                                             m.name + " precisa de um motor de imagem mais novo. Atualize o sistema (sudo pacman -Syu) e abra o Monitor de novo.")
                         if (root.mode !== "generate" && !root.refPath) return root.tr("Choose a picture first.", "Escolha uma imagem primeiro.")
                         if (root.mode !== "upscale") return root.tr("Write what you want first.", "Escreva o que você quer primeiro.")
                         return ""
@@ -2086,8 +2091,8 @@ Item {
                     }
                     Repeater {
                         model: [
-                            { n: "1", en: "Find a LoRA on Civitai or Hugging Face. Check its BASE MODEL: SDXL, Pony, Illustrious, FLUX, Qwen-Image or Z-Image. It only works on a model with that same base.",
-                                      pt: "Ache uma LoRA no Civitai ou no Hugging Face. Confira o BASE MODEL dela: SDXL, Pony, Illustrious, FLUX, Qwen-Image ou Z-Image. Ela só funciona num modelo com essa mesma base." },
+                            { n: "1", en: "Find a LoRA on Civitai or Hugging Face. Check its BASE MODEL: SDXL, Pony, Illustrious, FLUX, Qwen-Image, Z-Image or MOSS-Image. It only works on a model with that same base.",
+                                      pt: "Ache uma LoRA no Civitai ou no Hugging Face. Confira o BASE MODEL dela: SDXL, Pony, Illustrious, FLUX, Qwen-Image, Z-Image ou MOSS-Image. Ela só funciona num modelo com essa mesma base." },
                             { n: "2", en: "Download the .safetensors file. Never a .ckpt or .pt: those can run code on your computer when loaded, and Genesi refuses them.",
                                       pt: "Baixe o arquivo .safetensors. Nunca .ckpt ou .pt: esses podem rodar código no seu computador quando abertos, e o Genesi recusa." },
                             { n: "3", en: "If the page lists trigger words, paste them below — Genesi adds them to your prompt when the LoRA is on.",
@@ -2385,6 +2390,8 @@ Item {
                                             + (card.v ? "  ·  GPU " + root.gb(card.v.gpu_size) : "")
                                             + (card.ramShort ? "  ·  " + root.tr("needs " + card.modelData.min_ram_gb + " GB RAM (you have " + root.ramGb() + ")",
                                                                                  "precisa de " + card.modelData.min_ram_gb + " GB de RAM (você tem " + root.ramGb() + ")") : "")
+                                            + (card.modelData.engine_too_old ? "  ·  " + root.tr("needs a system update (newer image engine)",
+                                                                                              "precisa atualizar o sistema (motor de imagem mais novo)") : "")
                                     }
                                     // variant: size vs. quality
                                     QQC2.ComboBox {

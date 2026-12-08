@@ -17,8 +17,20 @@
 # collide with llama.cpp's libggml in /usr/lib, and the CPU backend is built as
 # runtime-picked variants so no CPU gets an illegal instruction.
 pkgname=genesi-sd-cpp-cuda
-pkgver=929
+pkgver=1204
 pkgrel=1
+# 1204: the engine moves from 929 (2026-09-27) to 1204 (2026-12-07). What it
+# brings the Image page: MOSS-Image, a CUDA f16 overflow fix in quantized
+# Z-Image, several LoRA-on-GGUF fixes, an OOM retry that halves the VAE tile,
+# a CUDA crash fix at 2048 px, faster Vulkan kernels, and sd-server no longer
+# scanning its working directory. TLS is OFF: it exists for the engine's own
+# model downloads, which genesi-ai-image does itself, and leaving it out keeps
+# the dependencies as they were.
+# CUTLASS is left out (SD_CUDA_CUTLASS_PATH empty): its kernels serve INT8/
+# INT4 "convrot" checkpoints, BF16 weights and a CuTe attention path; the
+# catalog's GGUF k-quants run on ggml's own kernels either way. Its templates
+# would add a large clone and a much longer build to the CI runner. Worth a
+# measured look later, on a real card, not on faith.
 pkgdesc='stable-diffusion.cpp (CUDA) — fast NVIDIA image generation for Genesi AI Mode'
 arch=('x86_64')
 url='https://github.com/leejet/stable-diffusion.cpp'
@@ -31,7 +43,7 @@ provides=('genesi-sd-cpp')
 conflicts=('genesi-sd-cpp')
 # In lockstep with genesi-sd-cpp: genesi-ai-image builds its command lines
 # against one commit's flags, whichever backend is installed.
-_commit=3f8527a46c54ecf4cb4ed6003da8e8982283c73c
+_commit=682da3a5331d58b9b2a42e5374cfef77227441b7
 source=("stable-diffusion.cpp::git+https://github.com/leejet/stable-diffusion.cpp.git#commit=${_commit}"
         "ggml::git+https://github.com/leejet/ggml.git")
 sha256sums=('SKIP'
@@ -69,6 +81,8 @@ build() {
         -DSD_WEBP=OFF \
         -DSD_WEBM=OFF \
         -DSD_SERVER_BUILD_FRONTEND=OFF \
+        -DSD_OPENSSL=OFF \
+        -DSD_CUDA_CUTLASS_PATH= \
         -DBUILD_SHARED_LIBS=ON \
         -DSD_BUILD_SHARED_GGML_LIB=ON \
         -DGGML_NATIVE=OFF \
