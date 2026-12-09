@@ -210,6 +210,58 @@ check(mod.detect_lora_family(str(z)) == "zimage", "a Z-Image LoRA is still Z-Ima
 check(mod.LORA_FAMILIES.get("moss") == ["moss"], "MOSS-Image models take MOSS LoRAs")
 
 
+def write_shaped(path, tensors):
+    hdr = {k: {"dtype": "F16", "shape": s, "data_offsets": [0, 2]} for k, s in tensors.items()}
+    raw = json.dumps(hdr).encode()
+    Path(path).write_bytes(struct.pack("<Q", len(raw)) + raw + b"\0\0")
+
+
+print("== Qwen-Image 2.1 LoRAs vs the 20B Qwen-Image ==")
+# Shapes and names as read from real LoRAs on Hugging Face (2026-12).
+def q21(prefix, a, b, mlp, blocks=32, w=4096, r=16):
+    t = {}
+    for i in range(blocks):
+        for p in ("to_q", "to_k", "to_v", "to_out.0"):
+            t["%stransformer_blocks.%d.attn.%s.%s" % (prefix, i, p, a)] = [r, w]
+            t["%stransformer_blocks.%d.attn.%s.%s" % (prefix, i, p, b)] = [w, r]
+        if mlp:
+            t["%stransformer_blocks.%d.img_mlp.gate_up.%s" % (prefix, i, a)] = [r, w]
+            t["%stransformer_blocks.%d.img_mlp.gate_up.%s" % (prefix, i, b)] = [24576, r]
+            t["%stransformer_blocks.%d.img_mlp.out.%s" % (prefix, i, a)] = [r, 12288]
+            t["%stransformer_blocks.%d.img_mlp.out.%s" % (prefix, i, b)] = [w, r]
+    return t
+
+
+cases = [
+    ("ai-toolkit (diffusion_model., gate_up)", q21("diffusion_model.", "lora_A.weight", "lora_B.weight", True), "qwen21"),
+    ("PEFT (bare, .default)", q21("", "lora_A.default.weight", "lora_B.default.weight", True), "qwen21"),
+    ("Lightning (attention only)", q21("transformer.", "lora.down.weight", "lora.up.weight", False), "qwen21"),
+]
+z20 = q21("diffusion_model.", "lora_A.weight", "lora_B.weight", True, blocks=60, w=3072)
+z20.update({"diffusion_model.transformer_blocks.0.img_mod.1.lora_A.weight": [16, 3072]})
+cases.append(("the 20B Qwen-Image (60 x 3072)", z20, "qwen"))
+klein = q21("transformer.", "lora_A.weight", "lora_B.weight", False, blocks=8)
+klein.update({"transformer.single_transformer_blocks.0.attn.to_q.lora_A.weight": [16, 4096]})
+cases.append(("FLUX.2 klein 9B (4096 wide, 8 blocks)", klein, "flux"))
+for i, (what, tensors, want) in enumerate(cases):
+    f = tmp / ("q21-%d.safetensors" % i)
+    write_shaped(f, tensors)
+    got = mod.detect_lora_family(str(f))
+    check(got == want, "%s reads as %s" % (what, want), got)
+check(mod.LORA_FAMILIES.get("qwen21") == ["qwen21"] and "qwen21" not in mod.LORA_FAMILIES["qwen"],
+      "2.1 LoRAs go to Qwen-Image 2.1 only, and 20B ones never to it")
+
+# A 2.1 LoRA imported before this fix was saved as "qwen": the list fixes it.
+src = tmp / "q21-0.safetensors"
+dst = Path(mod.models_dir()) / "userlora-old-q21.safetensors"
+dst.parent.mkdir(parents=True, exist_ok=True)
+dst.write_bytes(src.read_bytes())
+mod.save_loras([{"id": "userlora-old-q21", "name": "old", "file": dst.name, "family": "qwen"}])
+rc, ev = run(mod, "lora", "list")
+check([x.get("family") for x in mod.load_loras()] == ["qwen21"],
+      "a 2.1 LoRA already imported as Qwen-Image is looked at again", mod.load_loras())
+
+
 def strip_comments(qml):
     out = []
     for line in qml.split("\n"):
@@ -225,6 +277,7 @@ can = page[page.find("function canRun()"):page.find("function run()")]
 check("m.engine_too_old" in can, "the run button stays off for a model the engine is too old for")
 check(page.count("engine_too_old") >= 3, "the page says why (run hint + model card)")
 check('"moss": "MOSS-Image"' in page, "MOSS LoRAs are labelled in the LoRA list")
+check('"qwen21": "Qwen-Image 2.1"' in page, "Qwen-Image 2.1 LoRAs are labelled as such, not as Qwen-Image")
 
 print()
 if failures:
