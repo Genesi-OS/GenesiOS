@@ -17,7 +17,14 @@ pkgver=r0
 # genesi-llama-cpp-cuda. Both tracked the branch tip, so whichever was rebuilt
 # later moved ahead and the two stopped being RPC-compatible -- which a mesh
 # only discovers as a hang, minutes into a load. See the note on _commit.
-pkgrel=5
+# 2026-12-09 (6): build llama-server WITHOUT its web chat page
+# (-DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF). The pinned commit gets
+# that page from npm or, failing that, downloads it from Hugging Face -- and
+# when the copy for its own build number is missing it takes "latest",
+# whose files no longer match what this commit's embedder requires, so the
+# build broke with no change on our side (CI's node was also broken). Genesi
+# only talks to llama-server's API (/v1, /props), never that page.
+pkgrel=6
 pkgdesc='llama.cpp (Vulkan) — local LLM inference backing Genesi Turbo'
 arch=('x86_64')
 url='https://github.com/ggml-org/llama.cpp'
@@ -97,6 +104,8 @@ build() {
         -DGGML_CPU_ALL_VARIANTS=ON \
         -DGGML_RPC=ON \
         -DLLAMA_CURL=OFF \
+        -DLLAMA_BUILD_UI=OFF \
+        -DLLAMA_USE_PREBUILT_UI=OFF \
         -DBUILD_SHARED_LIBS=ON
     cmake --build build --config Release -j"${jobs}"
 }
