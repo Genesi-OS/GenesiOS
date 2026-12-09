@@ -31,7 +31,14 @@ pkgver=r10453
 # with the runner's -march=native. Every ggml-cpu variant, x64 baseline
 # included, came out carrying EVEX AVX-512 and the package SIGILL'd on any CPU
 # without it (reproduced on a Zen 3 Ryzen 5 5600).
-pkgrel=4
+# 2026-12-09 (5): build llama-server WITHOUT its web chat page
+# (-DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF). The pinned commit gets
+# that page from npm or, failing that, downloads it from Hugging Face -- and
+# when the copy for its own build number is missing it takes "latest",
+# whose files no longer match what this commit's embedder requires, so the
+# build broke with no change on our side (CI's node was also broken). Genesi
+# only talks to llama-server's API (/v1, /props), never that page.
+pkgrel=5
 pkgdesc='llama.cpp (CUDA) — fast NVIDIA local LLM inference backing Genesi Turbo'
 arch=('x86_64')
 url='https://github.com/ggml-org/llama.cpp'
@@ -123,6 +130,8 @@ build() {
         -DGGML_BACKEND_DL=ON \
         -DGGML_CPU_ALL_VARIANTS=ON \
         -DLLAMA_CURL=OFF \
+        -DLLAMA_BUILD_UI=OFF \
+        -DLLAMA_USE_PREBUILT_UI=OFF \
         -DBUILD_SHARED_LIBS=ON
     cmake --build build --config Release -j"${jobs}"
 }
