@@ -2164,6 +2164,8 @@ def detect_lora_family(path):
     if "double_blocks" in joined or "single_blocks" in joined \
             or "single_transformer_blocks" in joined:
         return "flux"
+    if _QWEN21_BLOCK.search(joined) and qwen21_lora_check(path, joined):
+        return "qwen21"
     if "img_mod" in joined or "txt_mlp" in joined or "img_mlp" in joined:
         return "qwen"
     if _MOSS_LORA.search(joined):
@@ -2203,6 +2205,33 @@ _MOSS_LORA = re.compile(r"(?m)^(?:diffusion_model\.|transformer\.|lora_unet_)?la
 # at 2304 and its LoRAs would not load on Z-Image.
 ZIMAGE_DIM = 3840
 LUMINA2_DIM = 2304
+
+
+# Qwen-Image 2.1 and the 20B Qwen-Image (2512 / Edit 2511) share the names
+# (`transformer_blocks.N.attn.to_*`, `img_mlp.*`) but not the shapes: 2.1 is
+# 32 blocks of width 4096, the 20B 60 of 3072, and neither takes the other's
+# LoRAs. Every 2.1 LoRA read as "Qwen-Image" and was offered to the wrong
+# model. FLUX.2 klein 9B (diffusers names) is also 4096 wide, but has only 8
+# `transformer_blocks` and no img_mlp, so 4096 alone does not decide it.
+_QWEN21_BLOCK = re.compile(r"(?m)transformer_blocks[._](\d+)[._](?:attn[._](?:to_q|to_k|to_v|to_out)|img_mlp)[._]")
+QWEN21_DIM = 4096
+
+
+def qwen21_lora_check(path, joined):
+    try:
+        header = _safetensors_header(path)
+    except (OSError, ValueError, struct.error):
+        return False
+    # Every one of these tensors has the model's width on one side (the 20B's
+    # sizes are 3072 and 12288; 4096 never appears in them).
+    dims = set()
+    for key, meta in header.items():
+        if isinstance(meta, dict) and _QWEN21_BLOCK.search(key):
+            dims.update(meta.get("shape") or [])
+    if QWEN21_DIM not in dims:
+        return False
+    deepest = max(int(b) for b in _QWEN21_BLOCK.findall(joined))
+    return "img_mlp" in joined or deepest >= 8
 
 
 def zimage_lora_check(path):
@@ -2295,7 +2324,9 @@ def cmd_lora(args, out):
             # A LoRA imported while the detector did not know its layout
             # (Z-Image before pkgrel 219) kept "unknown base" for good: look
             # again, so the user does not have to import it a second time.
-            if x["present"] and not x.get("family"):
+            # "qwen" too: Qwen-Image 2.1 LoRAs read as the 20B Qwen-Image
+            # before pkgrel 221.
+            if x["present"] and x.get("family", "") in ("", "qwen"):
                 try:
                     fam = detect_lora_family(path)
                 except (OSError, ValueError, struct.error):
