@@ -97,8 +97,8 @@ Window {
         },
         {
             index: "02", title: qsTr("Devices"), items: [
-                { id: "displays", keywords: "monitor screen resolution hz refresh scale rotate", label: qsTr("Displays"), tag: "luz", needs: "hyprland" },
-                { id: "input", keywords: "keyboard mouse pointer touchpad layout repeat sensitivity",    label: qsTr("Input"),    tag: "toque", needs: "hyprland" },
+                { id: "displays", keywords: "monitor screen resolution hz refresh scale rotate", label: qsTr("Displays"), tag: "luz", needs: "displays" },
+                { id: "input", keywords: "keyboard mouse pointer touchpad layout repeat sensitivity",    label: qsTr("Input"),    tag: "toque", needs: "input" },
                 { id: "audio", keywords: "sound volume speaker microphone mic output input mute",    label: qsTr("Audio"),    tag: "eco" }
             ]
         },
@@ -469,10 +469,28 @@ Window {
                 MouseArea {
                     anchors.fill: parent
                     property point press
-                    onPressed: mouse => press = Qt.point(mouse.x, mouse.y)
+                    property bool handedOff: false
+                    onPressed: mouse => {
+                        press = Qt.point(mouse.x, mouse.y);
+                        handedOff = false;
+                    }
                     onPositionChanged: mouse => {
-                        if (!pressed)
+                        if (!pressed || handedOff)
                             return;
+                        // On Wayland a window cannot move itself: x and y are
+                        // the compositor's, and setting them did nothing on
+                        // Plasma, so the Hub could only be dragged with Super
+                        // held. startSystemMove asks the compositor to run the
+                        // drag (KWin, Hyprland, X11 all honour it). Only once
+                        // the pointer has really moved, so a double-click
+                        // still maximizes.
+                        if (Math.abs(mouse.x - press.x) + Math.abs(mouse.y - press.y) < 4)
+                            return;
+                        if (win.startSystemMove()) {
+                            handedOff = true;
+                            return;
+                        }
+                        // A platform without system moves: the old way.
                         win.x += mouse.x - press.x;
                         win.y += mouse.y - press.y;
                     }
@@ -589,6 +607,7 @@ Window {
                 anchors.fill: parent
                 anchors.topMargin: 8
                 backend: win.backend
+                caps: win.caps
                 visible: win.section === "displays"
             }
 
