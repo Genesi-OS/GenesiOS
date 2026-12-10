@@ -427,6 +427,21 @@ for _f in sorted(PACKAGES.rglob("*.qml")):
                         % (_f.relative_to(PACKAGES).as_posix(),
                            _code[:_m.start()].count(chr(10)) + 1, _m.group(1)))
 
+# ── Kirigami types KDE Frameworks 6 removed ─────────────────────────────────
+#
+# "Kirigami.BasicListItem is not a type" is a LOAD error that blanks the whole
+# page: the Genesi Update KCM shipped it and showed only an error on Plasma 6
+# (tester report). KF6 dropped the KF5 list items; ItemDelegate (or
+# org.kde.kirigami.delegates) replaces them.
+_KF6_GONE = re.compile(r"\b(?:Kirigami|\w+)\.(BasicListItem|AbstractListItem)\b")
+for _f in sorted(PACKAGES.rglob("*.qml")):
+    _code = strip(_f.read_text(encoding="utf-8", errors="replace"))
+    for _m in _KF6_GONE.finditer(_code):
+        failures.append("%s:%d Kirigami.%s -- removed in KDE Frameworks 6, the "
+                        "page fails to load"
+                        % (_f.relative_to(PACKAGES).as_posix(),
+                           _code[:_m.start()].count(chr(10)) + 1, _m.group(1)))
+
 print(f"checked {checked} QML files")
 if failures:
     print(f"\n{len(failures)} PROBLEM(S):")

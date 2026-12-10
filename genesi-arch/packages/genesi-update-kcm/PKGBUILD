@@ -18,7 +18,10 @@
 # button always has something to call.
 pkgname=genesi-update-kcm
 pkgver=1.0.0
-pkgrel=1
+# pkgrel 2: the page loads on Plasma 6 again. It listed the pending updates
+# with Kirigami.BasicListItem, which KDE Frameworks 6 removed, so System
+# Settings showed only "BasicListItem is not a type" (tester report).
+pkgrel=2
 pkgdesc='Genesi update page for Plasma System Settings'
 arch=('x86_64')
 url='https://github.com/Genesi-OS/GenesiOS'

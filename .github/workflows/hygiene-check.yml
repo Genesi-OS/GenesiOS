@@ -352,6 +352,19 @@ jobs:
         # desktop loads at all.
         run: python genesi-arch/ci/qml-sanity-test.py
 
+      - name: Every app drawing with Theme.qml loads the Genesi palette
+        # Without genesi_palette.install() Theme.qml keeps dark surfaces but
+        # system text: black on near-black under a light Plasma theme.
+        run: python genesi-arch/ci/palette-installed-test.py
+
+      - name: thermald reaches Intel laptops and nothing else
+        # genesi-intel-laptop against fake cpuinfo/power_supply trees (AMD,
+        # Hygon, mixed, empty, ARM, desktop, VM), plus the wiring: the
+        # thermald drop-in's ExecCondition, the PKGBUILD paths, and the
+        # installer step being declared, sequenced, non-aborting and gated.
+        shell: bash
+        run: bash genesi-arch/ci/thermald-intel-only-test.sh
+
       - name: every QML file the patcher installs is in the shell's source=()
         # Two lists that have to agree and nothing checked that they did. Add a
         # file to the patcher and not to the PKGBUILD and the package builds
