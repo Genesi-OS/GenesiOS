@@ -234,10 +234,13 @@ Item {
     }
     function frameCount(m) {
         if (!m) return 0
+        // Same rule as the tool's frame_count(): N*step + offset (+1 for
+        // Wan and LTX, +5 for MiniMax-H3's 17-frame latents).
         var stepN = m.frame_step || 4
+        var off = m.frame_offset || 1
         var n = Math.round(clipSeconds(m) * fps(m))
-        n = Math.max(stepN + 1, Math.floor((Math.max(1, n - 1) + stepN / 2) / stepN) * stepN + 1)
-        var longest = Math.floor((m.max_seconds || 5) * fps(m) / stepN) * stepN + 1
+        n = Math.max(stepN + off, Math.floor((Math.max(0, n - off) + stepN / 2) / stepN) * stepN + off)
+        var longest = Math.max(stepN + off, Math.floor((Math.floor((m.max_seconds || 5) * fps(m)) + 1 - off) / stepN) * stepN + off)
         return Math.min(n, longest)
     }
     function sizesOf(m) { return m && m.sizes ? m.sizes : ["480p"] }
@@ -282,6 +285,7 @@ Item {
     function blockReason() {
         var m = activeModel()
         if (!m || !installedVariant(m)) return tr("Choose and download a model first.", "Escolha e baixe um modelo primeiro.")
+        if (m.engine_too_old) return tr("This model needs a newer image engine: sudo pacman -Syu", "Este modelo precisa de um motor de imagem mais novo: sudo pacman -Syu")
         if ((mode === "image" || mode === "subject") && !imagePath)
             return mode === "image" ? tr("Choose the picture to animate first.", "Escolha a imagem pra animar primeiro.")
                                     : tr("Choose the photo of the person first.", "Escolha a foto da pessoa primeiro.")
