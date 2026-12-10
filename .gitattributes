@@ -158,4 +158,5 @@ genesi-arch/packages/genesi-ports/genesi-ports-tray                        text 
 genesi-arch/packages/genesi-sandboxes/genesi-sandboxes                     text eol=lf
 genesi-arch/packages/genesi-sandboxes/genesi-sandboxes-gui                 text eol=lf
 genesi-arch/packages/genesi-settings/genesi-fix-sddm-contrast              text eol=lf
+genesi-arch/packages/genesi-settings/genesi-intel-laptop                   text eol=lf
 genesi-arch/packages/genesi-snapshots/genesi-snapshots-recovery-autostart  text eol=lf

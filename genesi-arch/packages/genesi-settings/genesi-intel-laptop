@@ -1,0 +1,56 @@
+#!/bin/sh
+# genesi-intel-laptop [--cpu-only]
+#
+# Exits 0 only on a machine where thermald belongs: an Intel CPU, and -- unless
+# --cpu-only -- a real laptop (a battery, not a virtual machine). Anything else,
+# including "could not tell", exits 1.
+#
+# Two callers, one answer:
+#   * the installer (shellprocess_genesi_thermal.conf) installs and enables
+#     thermald only when this says yes, so AMD machines never get it;
+#   * thermald.service's ExecCondition runs it with --cpu-only on EVERY start,
+#     so thermald stays off on a non-Intel CPU even if it got installed some
+#     other way (installed by hand, a disk moved to an AMD machine, a CPU swap).
+#     An ExecCondition exit of 1 skips the service cleanly: no failed unit.
+#
+# Intel's own thermald also refuses non-Intel CPUs; this is in front of that,
+# not instead of it.
+#
+# Strict on purpose: EVERY vendor_id line must read GenuineIntel, and a
+# missing or unreadable cpuinfo is a no. Never exit 255 -- systemd treats that
+# as a failure rather than a skip.
+#
+# For ci/thermald-intel-only-test.sh: GENESI_CPUINFO, GENESI_POWER_SUPPLY and
+# GENESI_VIRT (1 = virtual machine, 0 = bare metal) replace the real sources.
+
+cpuinfo="${GENESI_CPUINFO:-/proc/cpuinfo}"
+psu="${GENESI_POWER_SUPPLY:-/sys/class/power_supply}"
+
+[ -r "$cpuinfo" ] || exit 1
+vendors=$(grep -E '^vendor_id[[:space:]]*:' "$cpuinfo" 2>/dev/null) || exit 1
+[ -n "$vendors" ] || exit 1
+# Any vendor line that is not exactly GenuineIntel is a no.
+if printf '%s\n' "$vendors" | grep -vqE ':[[:space:]]*GenuineIntel[[:space:]]*$'; then
+    exit 1
+fi
+
+[ "$1" = "--cpu-only" ] && exit 0
+
+# A virtual machine has no thermal zones of its own to manage.
+case "${GENESI_VIRT:-}" in
+    1) exit 1 ;;
+    0) ;;
+    *)
+        if command -v systemd-detect-virt >/dev/null 2>&1 \
+                && systemd-detect-virt -q 2>/dev/null; then
+            exit 1
+        fi
+        ;;
+esac
+
+# A laptop: something under power_supply that is a Battery.
+for t in "$psu"/*/type; do
+    [ -r "$t" ] || continue
+    [ "$(cat "$t" 2>/dev/null)" = "Battery" ] && exit 0
+done
+exit 1

@@ -183,7 +183,13 @@ pkgver=1.3.4
 # Genesi's values into every user's kdeglobals, so another scheme came back
 # half-Genesi after each update (user report). They now run only while the
 # user is on Genesi. ci/settings-upgrade-scheme-test.sh.
-pkgrel=58
+# pkgrel 59: thermald on Intel laptops only. Ships genesi-intel-laptop, which
+# the installer asks before installing thermald (Intel CPU + battery + not a
+# VM), and a thermald.service drop-in whose ExecCondition re-checks the CPU on
+# every start, so thermald is skipped on anything that is not Intel even if it
+# got installed another way. A tester's Core Ultra 7 laptop hit 90 C until he
+# added thermald by hand. Nothing is installed by this package itself.
+pkgrel=59
 epoch=1
 groups=(genesi)
 arch=('any')
@@ -193,8 +199,12 @@ pkgdesc='Genesi OS - System Settings'
 url="https://github.com/Genesi-OS/genesi-settings"
 source=("git+https://github.com/Genesi-OS/genesi-settings.git"
         'genesi-fix-sddm-contrast'
-        '95-genesi-sddm-contrast.hook')
+        '95-genesi-sddm-contrast.hook'
+        'genesi-intel-laptop'
+        '10-genesi-intel-only.conf')
 sha256sums=('SKIP'
+            'SKIP'
+            'SKIP'
             'SKIP'
             'SKIP')
 depends=(
@@ -276,6 +286,14 @@ package() {
     "$pkgdir/usr/lib/genesi/genesi-fix-sddm-contrast"
   install -Dm644 "$srcdir/95-genesi-sddm-contrast.hook" \
     "$pkgdir/usr/share/libalpm/hooks/95-genesi-sddm-contrast.hook"
+
+  # thermald, Intel only: the question the installer asks, and the check
+  # thermald.service runs before every start. Harmless where thermald is not
+  # installed -- a drop-in for a unit that does not exist is never read.
+  install -Dm755 "$srcdir/genesi-intel-laptop" \
+    "$pkgdir/usr/lib/genesi/genesi-intel-laptop"
+  install -Dm644 "$srcdir/10-genesi-intel-only.conf" \
+    "$pkgdir/usr/lib/systemd/system/thermald.service.d/10-genesi-intel-only.conf"
   
   # Make the theme applicator + panel migration scripts executable
   chmod +x "$pkgdir/usr/bin/genesi-apply-theme.sh" 2>/dev/null || true
