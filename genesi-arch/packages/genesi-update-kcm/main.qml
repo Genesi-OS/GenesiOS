@@ -136,16 +136,33 @@ KCM.SimpleKCM {
         Repeater {
             model: kcm.updateState === "available" && !kcm.busy ? kcm.packages : []
 
-            Kirigami.BasicListItem {
+            // Not Kirigami.BasicListItem: KDE Frameworks 6 removed it, and the
+            // whole page failed to load with "BasicListItem is not a type"
+            // (tester report on Plasma 6). A plain delegate with two labels.
+            QQC2.ItemDelegate {
                 required property var modelData
 
                 Layout.fillWidth: true
-                separatorVisible: false
                 hoverEnabled: false
-                text: modelData.name
-                subtitle: modelData.from && modelData.to
-                    ? `${modelData.from}  →  ${modelData.to}`
-                    : (modelData.from ?? "")
+                down: false
+                contentItem: ColumnLayout {
+                    spacing: 0
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        text: modelData.name
+                        elide: Text.ElideRight
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: text.length > 0
+                        opacity: 0.7
+                        font: Kirigami.Theme.smallFont
+                        elide: Text.ElideRight
+                        text: modelData.from && modelData.to
+                            ? `${modelData.from}  →  ${modelData.to}`
+                            : (modelData.from ?? "")
+                    }
+                }
             }
         }
 

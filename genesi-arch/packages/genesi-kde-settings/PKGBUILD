@@ -15,7 +15,13 @@ pkgver=4.9
 # generic one; now genesi-kde-settings coexists with a CachyOS WM's settings.
 # 2026-08-21: license declaration corrected to AGPL-3.0-or-later, matching the
 # repository's LICENSE and the rest of the Genesi packages. GPL-1.0-only was a leftover from a PKGBUILD template.
-pkgrel=9
+# pkgrel 10: kdialog, kio-admin and dolphin-plugins come with the KDE desktop.
+# kdialog is what Genesi's graphical channel switcher draws with -- without it
+# it only said "kdialog not installed" (tester report). kio-admin (open a
+# folder as administrator from Dolphin) and dolphin-plugins (git, Dropbox and
+# mount integration) were missed against a stock Plasma. A dependency here
+# rather than only in the installer, so existing KDE installs get them too.
+pkgrel=10
 arch=('any')
 url="https://github.com/Genesi-OS/genesi-pkgbuilds"
 license=('AGPL-3.0-or-later')
@@ -23,6 +29,9 @@ depends=('ttf-fantasque-nerd'
     'noto-fonts'
     'ttf-fira-sans'
     'capitaine-cursors'
+    'kdialog'
+    'kio-admin'
+    'dolphin-plugins'
 )
 makedepends=('coreutils' 'git')
 provides=('cachyos-kde-settings')

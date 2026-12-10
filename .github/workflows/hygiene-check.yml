@@ -343,6 +343,11 @@ jobs:
         # desktop loads at all.
         run: python genesi-arch/ci/qml-sanity-test.py
 
+      - name: Every app drawing with Theme.qml loads the Genesi palette
+        # Without genesi_palette.install() Theme.qml keeps dark surfaces but
+        # system text: black on near-black under a light Plasma theme.
+        run: python genesi-arch/ci/palette-installed-test.py
+
       - name: every QML file the patcher installs is in the shell's source=()
         # Two lists that have to agree and nothing checked that they did. Add a
         # file to the patcher and not to the PKGBUILD and the package builds

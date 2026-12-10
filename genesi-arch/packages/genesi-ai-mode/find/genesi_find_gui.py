@@ -140,6 +140,17 @@ def main():
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("backend", backend)
     engine.rootContext().setContextProperty("initialScope", scope)
+    # The Genesi palette, as every other Genesi app gets it. Without it
+    # Theme.qml painted its dark fallback surfaces but took the text colour
+    # from the system scheme -- black on a light Plasma theme -- so the
+    # search box was black text on a near-black field (tester report).
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(APP_DIR), "monitor"))
+        sys.path.insert(0, APP_DIR)
+        import genesi_palette
+        genesi_palette.install(app, engine)
+    except Exception:
+        pass
     engine.load(QUrl.fromLocalFile(os.path.join(APP_DIR, "Main.qml")))
     if not engine.rootObjects():
         sys.stderr.write("Genesi Find: the UI failed to load.\n")
