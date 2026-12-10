@@ -90,6 +90,20 @@ def C(file, url, size, sha256=""):
     return {"file": file, "url": url, "size": size, "sha256": sha256}
 
 
+def D(file, src, qtype, ratio):
+    """A file that is MADE, not downloaded: `src` quantized to `qtype` by the
+    engine itself (sd-cli -M convert), once, and shared by every variant that
+    names it. LTX-2.5's text encoder exists only as a 26 GB bf16 file anyone
+    can download; this is how it becomes a 7 GB one. `ratio` is what the
+    result weighs against its source, for sizes shown before it exists."""
+    return {"file": file, "url": "", "size": 0, "sha256": "",
+            "derive": {"from": src, "type": qtype, "ratio": ratio}}
+
+
+def derived(ref):
+    return not os.path.isabs(ref) and bool(COMPONENTS.get(ref, {}).get("derive"))
+
+
 # ── every file any model needs ───────────────────────────────────────────────
 COMPONENTS = {
     # MOSS-Image (needs the engine at build 1204+). The VAE is FLUX.2's, the
@@ -749,6 +763,10 @@ def component_ready(ref):
     p = component_path(ref)
     if os.path.isabs(ref):
         return os.path.isfile(p)
+    if derived(ref):
+        # Made here: ready once the engine said it finished (its .ok marker),
+        # never just because a half-written file exists.
+        return os.path.isfile(p) and os.path.isfile(p + ".ok")
     try:
         return os.path.getsize(p) == COMPONENTS[ref]["size"]
     except OSError:
@@ -761,6 +779,11 @@ def _component_size(ref):
             return os.path.getsize(ref)
         except OSError:
             return 0
+    if derived(ref):
+        d = COMPONENTS[ref]["derive"]
+        if component_ready(ref):
+            return os.path.getsize(component_path(ref))
+        return int(COMPONENTS[d["from"]]["size"] * d["ratio"])
     return COMPONENTS[ref]["size"]
 
 
@@ -818,7 +841,22 @@ def variant_downloads(m, v):
     for lora in model_loras(m):
         if lora not in ids:
             ids.append(lora)
-    return ids
+    # A part made by conversion is fetched as its source -- or not at all,
+    # once it has been made.
+    out = []
+    for ref in ids:
+        if derived(ref):
+            if component_ready(ref):
+                continue
+            ref = COMPONENTS[ref]["derive"]["from"]
+        if ref not in out:
+            out.append(ref)
+    return out
+
+
+def derived_parts(m, v):
+    """The parts of this variant that conversion makes, as component ids."""
+    return [ref for ref in variant_parts(m, v).values() if derived(ref)]
 
 
 def variant_ready(m, v):
@@ -1426,6 +1464,7 @@ def run_engine(argv, out, phase="load"):
         text = chunk.decode("utf-8", "replace")
         if log:
             log.write(text)
+            log.flush()
         for ev in parser.feed(text):
             emit(ev)
     emit.flush()
@@ -2177,6 +2216,13 @@ def detect_lora_family(path):
         if re.search(r"transformer_blocks_[2-9]", joined):
             return "sdxl"
         return "sd15"
+    # LTX-2.3 / LTX-2.5 (the Video page). Read from real LoRAs in all three
+    # layouts trainers write: diffusers (`transformer.` / `diffusion_model.`
+    # + `transformer_blocks.N.attn1.to_q.lora_A`), kohya (`lora_unet_
+    # transformer_blocks_N_attn1_to_q`). 2.3 and 2.5 share the 22B layout
+    # and width; the engine maps every one of these prefixes.
+    if _LTX2_LORA.search(joined) and ltx2_lora_check(path):
+        return "ltx2"
     # Wan (the Video page). Checked LAST: its blocks are called plain
     # `blocks.N`, and `transformer_blocks.N.attn1` (LTX, SDXL in diffusers
     # form) must not read as Wan -- hence the anchor before `blocks`.
@@ -2249,6 +2295,31 @@ def zimage_lora_check(path):
     if LUMINA2_DIM in dims and ZIMAGE_DIM not in dims:
         return ""
     return "zimage"
+
+
+# `attn1`/`attn2` (never plain `attn`, which is Qwen-Image and FLUX in
+# diffusers form) right under `transformer_blocks`, plus LTX-2's own audio
+# and cross-modal blocks. SDXL in diffusers form also has
+# `transformer_blocks.N.attn1`, but deep inside `down_blocks...`, never at
+# the start of the name.
+_LTX2_LORA = re.compile(r"(?m)^(?:diffusion_model\.|model\.diffusion_model\.|transformer\.|lora_unet_)?"
+                        r"transformer_blocks[._]\d+[._](?:attn[12]|audio_attn[12]|audio_to_video_attn"
+                        r"|video_to_audio_attn)[._]")
+# The 22B LTX-2 is 4096 wide; LTX-Video 0.9's 2B (2048) has the same names
+# and does not take these LoRAs.
+LTX2_DIM = 4096
+
+
+def ltx2_lora_check(path):
+    try:
+        header = _safetensors_header(path)
+    except (OSError, ValueError, struct.error):
+        return False
+    for key, meta in header.items():
+        if isinstance(meta, dict) and re.search(r"[._]attn1[._]to_q[._]", key):
+            if LTX2_DIM in (meta.get("shape") or []):
+                return True
+    return False
 
 
 _WAN_LORA = re.compile(r"(?m)(?:^|^diffusion_model\.|^transformer\.|^model\.diffusion_model\.)"
@@ -2447,7 +2518,8 @@ def cmd_pull(args, out):
     v = _variant_or_fail(m, args.variant, out)
     if not v:
         return 2
-    if "convert" in v and not converted_ready(v) and not find_engine():
+    to_make = [ref for ref in derived_parts(m, v) if not component_ready(ref)]
+    if (("convert" in v and not converted_ready(v)) or to_make) and not find_engine():
         out.event("error", code="no-engine",
                   text="install the image engine first — it optimizes this model after the download")
         return 3
@@ -2467,6 +2539,19 @@ def cmd_pull(args, out):
         # user has the fp16 variant); otherwise it is 7 GB nothing will ever
         # read again.
         if not had_source:
+            try:
+                os.unlink(src)
+            except OSError:
+                pass
+    for ref in to_make:
+        d = COMPONENTS[ref]["derive"]
+        src = component_path(d["from"])
+        if not convert(find_engine(), src, component_path(ref), d["type"], out):
+            return 1
+        # The big source goes: no variant reads it, only the conversion did
+        # (one a stopped pull left behind included) -- unless a model names
+        # it as a part of its own.
+        if d["from"] not in _in_use_by_others(None, None):
             try:
                 os.unlink(src)
             except OSError:
@@ -2516,6 +2601,12 @@ def cmd_remove(args, out):
                 continue
             if ref not in keep:
                 targets.append(component_path(ref))
+                if derived(ref):
+                    p = component_path(ref)
+                    targets += [p + ".ok", p + ".converting"]
+                    # A source left by a pull that stopped before converting.
+                    if COMPONENTS[ref]["derive"]["from"] not in keep:
+                        targets.append(component_path(COMPONENTS[ref]["derive"]["from"]))
         for lora in model_loras(m):
             if lora not in keep and not args.variant:
                 targets.append(component_path(lora))
