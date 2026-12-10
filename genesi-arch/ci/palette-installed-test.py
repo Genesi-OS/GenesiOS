@@ -79,4 +79,23 @@ if fails:
     print("  follows the system: black on near-black under a light theme.")
     sys.exit(1)
 print("  PASS  every one installs the Genesi palette")
+
+# install() alone was not enough: it was shipped for Find and the window was
+# still unreadable on a light Plasma theme. Not following the scheme, Theme.qml
+# pins its surfaces dark, but it took the text and the light/dark decision from
+# Kirigami -- black text and near-white cards on a dark window. Whatever the
+# surfaces fall back to, the text must fall back with them.
+with io.open(os.path.join(PKGS, "genesi-ui-kit", "components", "Theme.qml"),
+             encoding="utf-8") as fh:
+    theme = strip_qml_comments(fh.read())
+for role in ("sysBg", "sysText"):
+    m = re.search(r"property\s+color\s+%s\s*:\s*([^\n]+)" % role, theme)
+    if not m:
+        print("  FAIL  Theme.qml has no %s" % role)
+        sys.exit(1)
+    if "Kirigami" in m.group(1):
+        print("  FAIL  Theme.qml's %s falls back to Kirigami: system text on the" % role)
+        print("        pinned dark surfaces when the app is not following a scheme")
+        sys.exit(1)
+print("  PASS  text and background fall back to the same pinned palette")
 print("\npalette installed: OK")

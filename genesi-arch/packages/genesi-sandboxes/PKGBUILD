@@ -155,7 +155,12 @@ pkgver=1.0.0
 # in an OS whose default is that its own six windows do not. The
 # emerald is one switch away, on the same switch, and it is what you
 # ask for now rather than what you get.
-pkgrel=28
+# pkgrel 29: readable on a light KDE Plasma theme. The bundled Theme.qml
+# took text colour and light/dark from Kirigami while its surfaces stay the
+# pinned dark navy when not following a scheme: black text and near-white
+# cards on a dark window (a tester's Genesi Find). Text now falls back to the
+# same pinned palette. Hyprland with the default scheme-following is unchanged.
+pkgrel=29
 pkgdesc='Isolated developer workspaces (Distrobox) with ready-made stack templates'
 arch=('any')
 url='https://github.com/Genesi-OS/GenesiOS'
