@@ -1800,7 +1800,12 @@ pkgver=1.0.0
 # pinned dark navy when not following a scheme: black text and near-white
 # cards on a dark window (a tester's Genesi Find). Text now falls back to the
 # same pinned palette. Hyprland with the default scheme-following is unchanged.
-pkgrel=224
+# pkgrel 225: the colour fix alone, on stable (see 224).
+# pkgrel 226: stable gets the video models 223 carried on testing (LTX-2.5,
+# LTX LoRAs, HunyuanVideo 1.5, LingBot, MiniMax-H3), validated by the user,
+# together with the light-Plasma colour fix of 224/225. Same code on both
+# channels from here.
+pkgrel=226
 pkgdesc='Genesi OS AI Mode - adaptive, reversible local-AI optimizer (CPU/GPU/power) + Plasma 6 widget + monitor app'
 arch=('any')
 url='https://github.com/Genesi-OS/GenesiOS'
