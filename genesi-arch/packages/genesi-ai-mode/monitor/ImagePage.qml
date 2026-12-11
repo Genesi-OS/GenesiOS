@@ -521,7 +521,11 @@ Item {
                                  prompt: root.mode === "upscale" ? "" : prompt.text.trim(),
                                  seconds: ev.seconds }
                 if (ev.seed !== undefined) root.seed = ev.seed
-                if (ev.low_memory)
+                if (ev.fitted)
+                    root.runStatus = root.tr("Made at %1x%2 so it fits in your GPU's memory.",
+                                             "Feita em %1x%2 pra caber na memória da sua GPU.")
+                                         .arg(ev.width).arg(ev.height)
+                else if (ev.low_memory)
                     root.runStatus = root.tr("Made in low-memory mode (smaller size).",
                                              "Feita no modo econômico (tamanho menor).")
             } else if (ev.event === "error") {

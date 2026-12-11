@@ -1276,6 +1276,15 @@ _PROG = re.compile(r"(\d+)/(\d+) -\s*([\d.]+)\s*(s/it|it/s|[KMG]B/s)")
 _OOM = re.compile(r"out of memory|outofdevicememory|cudamalloc failed|failed to allocate|"
                   r"cannot allocate|vk::.*memory|not enough memory|alloc.*failed", re.I)
 _GENERIC = re.compile(r"generate failed|new_sd_ctx_t failed|generate_image failed", re.I)
+# Engine 1204 measures what the next piece of the model needs BEFORE running
+# it and refuses when the card cannot hold it:
+#   "device memory precheck on CUDA0: need 6689.95 MB device / 6705.88 MB
+#    budget, available 5937.12 MB device / 6013.12 MB budget"
+# (a Wan 14B block at 5 s of 480p on an 8 GB RTX 3050 -- tester report). That
+# is not "out of memory" in any of the words above, so it read as a generic
+# failure; and the two numbers say how much smaller the run has to be.
+_PRECHECK = re.compile(r"device memory precheck on \S+: need ([\d.]+) MB device / [\d.]+ MB budget, "
+                       r"available ([\d.]+) MB device", re.I)
 
 
 class ProgressParser:
@@ -1292,6 +1301,8 @@ class ProgressParser:
         self.phase = phase
         self.errors = []
         self.oom = False
+        # (need MB, available MB) from the engine's own VRAM precheck.
+        self.vram_short = None
 
     def feed(self, text):
         self.buf += text
@@ -1361,6 +1372,14 @@ class ProgressParser:
             self.errors.append(re.sub(r"\s+---\s+\S+:\d+\s*$", "", msg)[:300])
         if _OOM.search(line):
             self.oom = True
+        pc = _PRECHECK.search(line)
+        if pc:
+            self.vram_short = (float(pc.group(1)), float(pc.group(2)))
+            # The same numbers also come as a warning when the engine goes on
+            # anyway ("Continuing with the backend allocation"): only the
+            # refusal is a failure.
+            if low.startswith("[e]") or "failed" in low:
+                self.oom = True
         # The prompt has been through the text model: sampling is next.
         # 929 says "get_learned_condition completed", 1204 "encode_prompt completed".
         if ("condition" in low or "encode_prompt" in low) and "completed" in low:
@@ -2200,6 +2219,15 @@ def detect_lora_family(path):
     if "lora_te2_" in joined or "lora_te1_" in joined or "lora_unet_input_blocks_" in joined \
             or "lora_unet_label_emb" in joined:
         return "sdxl"
+    # HunyuanVideo 1.5 (the Video page) names its blocks like FLUX --
+    # `double_blocks.N.img_attn.qkv` -- so every one of its LoRAs read as a
+    # FLUX LoRA: offered to the picture models, never to Hunyuan (tester
+    # report). It has no single blocks and is 2048 wide; FLUX.1 / Chroma are
+    # 3072 and FLUX.2 wider. Its own ByT5 glyph encoder (`byt5_in`) only
+    # exists there.
+    if _HY15_ORIG.search(joined) and not _HAS_SINGLE.search(joined) \
+            and ("byt5_in" in joined or hy15_lora_check(path, r"img_attn[._](?:qkv|proj)[._]")):
+        return "hunyuan15"
     if "double_blocks" in joined or "single_blocks" in joined \
             or "single_transformer_blocks" in joined:
         return "flux"
@@ -2207,6 +2235,11 @@ def detect_lora_family(path):
         return "qwen21"
     if "img_mod" in joined or "txt_mlp" in joined or "img_mlp" in joined:
         return "qwen"
+    # HunyuanVideo 1.5 in diffusers names (PEFT / diffusers trainers). The
+    # engine reads Hunyuan LoRAs only in the original names, so these load
+    # with nothing applied; import turns them into those names.
+    if _HY15_DIFFUSERS.search(joined) and hy15_lora_check(path, r"attn[._]to_q[._]"):
+        return "hunyuan15-diffusers"
     if _MOSS_LORA.search(joined):
         return "moss"
     if "context_refiner" in joined or "noise_refiner" in joined or _ZIMAGE_LORA.search(joined):
@@ -2310,6 +2343,139 @@ _LTX2_LORA = re.compile(r"(?m)^(?:diffusion_model\.|model\.diffusion_model\.|tra
 LTX2_DIM = 4096
 
 
+_HY15_ORIG = re.compile(r"(?m)^(?:diffusion_model\.|model\.diffusion_model\.|transformer\.|lora_unet_)?"
+                        r"double_blocks[._]\d+[._](?:img|txt)_(?:attn|mlp|mod)")
+_HAS_SINGLE = re.compile(r"(?m)single_blocks|single_transformer_blocks")
+_HY15_DIFFUSERS = re.compile(r"(?m)^(?:diffusion_model\.|transformer\.|base_model\.model\.)?transformer_blocks\.\d+\."
+                             r"(?:attn\.(?:to_q|to_k|to_v|to_out|add_q_proj|add_k_proj|add_v_proj|to_add_out)"
+                             r"|ff\.net|ff_context\.net)\.")
+HY15_DIM = 2048
+
+
+def hy15_lora_check(path, module):
+    """True when the LoRA's down tensors on `module` read HunyuanVideo 1.5's
+    2048-wide input."""
+    try:
+        header = _safetensors_header(path)
+    except (OSError, ValueError, struct.error):
+        return False
+    for key, meta in header.items():
+        if isinstance(meta, dict) and re.search(module + r"(?:lora_down|lora_A)", key):
+            shape = meta.get("shape") or []
+            if len(shape) == 2 and shape[1] == HY15_DIM:
+                return True
+    return False
+
+
+# diffusers HunyuanVideo 1.5 -> the original names the engine maps. q, k and v
+# are three LoRAs in diffusers and ONE fused qkv weight in the model: they
+# are fused here (down tensors stacked, up tensors block-diagonal), which is
+# the same change to the weights. The modulation (norm1.linear) is left out:
+# its chunk order is not known to match, and a wrong order would scale the
+# wrong half of every block.
+_HY15_MAP = {
+    "attn.to_q": ("img_attn.qkv", 0), "attn.to_k": ("img_attn.qkv", 1), "attn.to_v": ("img_attn.qkv", 2),
+    "attn.add_q_proj": ("txt_attn.qkv", 0), "attn.add_k_proj": ("txt_attn.qkv", 1),
+    "attn.add_v_proj": ("txt_attn.qkv", 2),
+    "attn.to_out.0": ("img_attn.proj", None), "attn.to_add_out": ("txt_attn.proj", None),
+    "ff.net.0.proj": ("img_mlp.0", None), "ff.net.2": ("img_mlp.2", None),
+    "ff_context.net.0.proj": ("txt_mlp.0", None), "ff_context.net.2": ("txt_mlp.2", None),
+}
+_ST_SIZES = {"F32": 4, "F16": 2, "BF16": 2, "F64": 8}
+
+
+def convert_hy15_lora(src, dest):
+    """Rewrite a diffusers-named HunyuanVideo 1.5 LoRA in the original names.
+    Returns (tensors written, modules left out)."""
+    with open(src, "rb") as fh:
+        n = struct.unpack("<Q", fh.read(8))[0]
+        header = json.loads(fh.read(n).decode("utf-8"))
+        data = fh.read()
+
+    def raw(meta):
+        a, b = meta["data_offsets"]
+        return data[a:b]
+
+    parts = {}     # (block, module) -> {"down": {i: meta}, "up": {i: meta}, "alpha": {i: meta}}
+    dropped = set()
+    pat = re.compile(r"^(?:base_model\.model\.|transformer\.|diffusion_model\.)*transformer_blocks\.(\d+)\."
+                     r"(.+?)\.(lora_A\.weight|lora_B\.weight|lora_down\.weight|lora_up\.weight|alpha)$")
+    for key, meta in header.items():
+        if key == "__metadata__" or not isinstance(meta, dict):
+            continue
+        mm = pat.match(key)
+        if not mm or mm.group(2) not in _HY15_MAP:
+            dropped.add(re.sub(r"\d+", "N", key.rsplit(".lora", 1)[0]))
+            continue
+        target, idx = _HY15_MAP[mm.group(2)]
+        kind = {"lora_A.weight": "down", "lora_down.weight": "down",
+                "lora_B.weight": "up", "lora_up.weight": "up", "alpha": "alpha"}[mm.group(3)]
+        parts.setdefault((int(mm.group(1)), target), {"down": {}, "up": {}, "alpha": {}})[kind][idx or 0] = meta
+
+    tensors = []   # (name, dtype, shape, bytes)
+    for (block, target), g in sorted(parts.items()):
+        base = "diffusion_model.double_blocks.%d.%s" % (block, target)
+        if not g["down"] or set(g["down"]) != set(g["up"]):
+            continue
+        idxs = sorted(g["down"])
+        dtypes = {g[k][i]["dtype"] for k in ("down", "up") for i in idxs}
+        if len(dtypes) != 1 or next(iter(dtypes)) not in _ST_SIZES:
+            continue
+        dtype = next(iter(dtypes))
+        es = _ST_SIZES[dtype]
+        if not target.endswith(".qkv"):
+            d, u = g["down"][0], g["up"][0]
+            tensors.append((base + ".lora_down.weight", dtype, d["shape"], raw(d)))
+            tensors.append((base + ".lora_up.weight", dtype, u["shape"], raw(u)))
+            if 0 in g["alpha"]:
+                a = g["alpha"][0]
+                tensors.append((base + ".alpha", a["dtype"], a["shape"], raw(a)))
+            continue
+        ranks = {i: g["down"][i]["shape"][0] for i in idxs}
+        cin = g["down"][idxs[0]]["shape"][1]
+        out = g["up"][idxs[0]]["shape"][0]
+        if any(g["down"][i]["shape"][1] != cin or g["up"][i]["shape"] != [out, ranks[i]] for i in idxs):
+            continue
+        rank = sum(ranks.values())
+        down = b"".join(raw(g["down"][i]) for i in idxs)
+        rows = []
+        col = 0
+        for part in range(3):
+            if part not in ranks:
+                rows.append(bytes(out * rank * es))      # this third gets no change
+                continue
+            r = ranks[part]
+            u = raw(g["up"][part])
+            left, right = bytes(col * es), bytes((rank - col - r) * es)
+            rows.append(b"".join(left + u[j * r * es:(j + 1) * r * es] + right for j in range(out)))
+            col += r
+        tensors.append((base + ".lora_down.weight", dtype, [rank, cin], down))
+        tensors.append((base + ".lora_up.weight", dtype, [3 * out, rank], b"".join(rows)))
+        # alpha / rank is the scale: the fused rank is the sum, so the alpha
+        # grows with it (the parts share one scale in every trainer seen).
+        if g["alpha"]:
+            i0 = sorted(g["alpha"])[0]
+            a = g["alpha"][i0]
+            if a["dtype"] == "F32" and a["shape"] in ([], [1]):
+                val = struct.unpack("<f", raw(a)[:4])[0] * rank / float(ranks[i0])
+                tensors.append((base + ".alpha", "F32", a["shape"], struct.pack("<f", val)))
+    if not tensors:
+        return 0, sorted(dropped)
+    hdr, off, blobs = {"__metadata__": {"genesi": "converted from diffusers HunyuanVideo 1.5 names"}}, 0, []
+    for name, dtype, shape, b in tensors:
+        hdr[name] = {"dtype": dtype, "shape": shape, "data_offsets": [off, off + len(b)]}
+        off += len(b)
+        blobs.append(b)
+    hj = json.dumps(hdr, separators=(",", ":")).encode("utf-8")
+    hj += b" " * (-len(hj) % 8)
+    with open(dest, "wb") as fh:
+        fh.write(struct.pack("<Q", len(hj)))
+        fh.write(hj)
+        for b in blobs:
+            fh.write(b)
+    return len(tensors), sorted(dropped)
+
+
 def ltx2_lora_check(path):
     try:
         header = _safetensors_header(path)
@@ -2397,12 +2563,20 @@ def cmd_lora(args, out):
             # again, so the user does not have to import it a second time.
             # "qwen" too: Qwen-Image 2.1 LoRAs read as the 20B Qwen-Image
             # before pkgrel 221.
-            if x["present"] and x.get("family", "") in ("", "qwen"):
+            # "flux" too: HunyuanVideo 1.5 LoRAs read as FLUX before pkgrel 224.
+            if x["present"] and x.get("family", "") in ("", "qwen", "flux"):
                 try:
                     fam = detect_lora_family(path)
-                except (OSError, ValueError, struct.error):
+                    if fam == "hunyuan15-diffusers":
+                        n, _drop = convert_hy15_lora(path, path + ".part")
+                        if n:
+                            os.replace(path + ".part", path)
+                            fam = "hunyuan15"
+                        else:
+                            fam = ""
+                except (OSError, ValueError, struct.error, KeyError, IndexError):
                     fam = ""
-                if fam:
+                if fam and fam != x.get("family", ""):
                     x["family"] = fam
                     relearned = True
         if relearned:
@@ -2453,8 +2627,28 @@ def cmd_lora(args, out):
     fname = LORA_PREFIX + lid + ".safetensors"
     os.makedirs(models_dir(), exist_ok=True)
     dest = os.path.join(models_dir(), fname)
-    out.event("status", text="copying %s" % os.path.basename(path))
-    shutil.copyfile(path, dest + ".part")
+    if family == "hunyuan15-diffusers":
+        out.event("status", text="converting %s to the names the engine reads" % os.path.basename(path))
+        try:
+            n, dropped = convert_hy15_lora(path, dest + ".part")
+        except (OSError, ValueError, struct.error, KeyError, IndexError) as e:
+            n, dropped = 0, [str(e)]
+        if not n:
+            try:
+                os.unlink(dest + ".part")
+            except OSError:
+                pass
+            out.event("error", code="not-a-lora",
+                      text="this HunyuanVideo 1.5 LoRA has nothing the engine can apply")
+            return 2
+        if dropped:
+            out.event("status", code="lora-partial",
+                      text="left out %d module type(s) the engine has no place for: %s"
+                           % (len(dropped), ", ".join(dropped[:4])))
+        family = "hunyuan15"
+    else:
+        out.event("status", text="copying %s" % os.path.basename(path))
+        shutil.copyfile(path, dest + ".part")
     os.replace(dest + ".part", dest)
     items = load_loras()
     items.append({"id": lid, "name": name, "file": fname, "family": family,
@@ -2780,21 +2974,40 @@ def cmd_generate(args, out):
         else:
             out.event("status", text="the warm engine did not start — drawing without it")
 
+    fitted = 0
     if not ok:
-        for attempt in (1, 2):
-            safe = attempt == 2
-            if safe:
-                # Out of memory, or any failure after the engine started: the
-                # low-memory shape -- weights in RAM, tiled VAE, ~0.6 MP.
-                width, height = fit_size(width, height, target=min(target, 768 * 768))
-                out.event("status", code="retry",
-                          text="retrying in low-memory mode (%dx%d)" % (width, height))
+        attempt = 0
+        while True:
+            attempt += 1
             argv = build_cli_argv(engine, m, v, s, prompt, out_path, width, height, seed,
                                   mode, args.ref, backend, turbo, safe, vram)
             rc, reason, parser = run_engine(argv, out)
             ok = rc == 0 and os.path.isfile(out_path)
-            if ok or rc in (-15, 130, 143) or attempt == 2:
+            if ok or rc in (-15, 130, 143):
                 break
+            if not safe:
+                # Out of memory, or any failure after the engine started: the
+                # low-memory shape -- weights in RAM, tiled VAE, ~0.6 MP.
+                safe = True
+                width, height = fit_size(width, height, target=min(target, 768 * 768))
+                out.event("status", code="retry",
+                          text="retrying in low-memory mode (%dx%d)" % (width, height))
+                continue
+            # Engine 1204 said what the picture needs on the card and what is
+            # free (see _PRECHECK): smaller by that much, down to 512x512, the
+            # same way the Video page fits a clip.
+            short = parser.vram_short if parser and parser.oom else None
+            if not short or backend == "cpu" or fitted >= 3 or width * height <= 512 * 512:
+                break
+            need, avail = short
+            nw, nh = fit_size(width, height, target=max(512 * 512, width * height * avail * 0.88 / need))
+            if nw * nh >= width * height:
+                break
+            fitted += 1
+            out.event("status", code="fit",
+                      text="this picture needs %.1f GB of video memory at %dx%d and the GPU has %.1f GB "
+                           "free: making it at %dx%d" % (need / 1024.0, width, height, avail / 1024.0, nw, nh))
+            width, height = nw, nh
 
     secs = round(time.monotonic() - t0, 1)
     if not ok:
@@ -2825,7 +3038,7 @@ def cmd_generate(args, out):
         "seconds": secs, "created": int(time.time()),
     })
     out.event("done", path=out_path, seconds=secs, seed=seed,
-              width=width, height=height, low_memory=safe, variation=varied)
+              width=width, height=height, low_memory=safe, variation=varied, fitted=bool(fitted))
     return 0
 
 

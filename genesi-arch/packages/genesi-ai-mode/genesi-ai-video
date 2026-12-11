@@ -449,7 +449,7 @@ VIDEO_MODELS = [
                      {"id": "q80", "label": "Q8_0", "parts": {"diffusion": "hy15-t2v-q80"}}],
         "defaults": {"steps": 20, "cfg": 6.0, "sampler": "euler", "flow_shift": 5.0,
                      "negative": "low quality, blurry, distorted, static, watermark, subtitles"},
-        "video": {"fps": 24, "frame_step": 4, "align": 16, "max_seconds": 5,
+        "video": {"tile_vae": True, "fps": 24, "frame_step": 4, "align": 16, "max_seconds": 5,
                   "default_seconds": 3, "sizes": ["480p"]},
         "turbo": {"lora": "hy15-t2v-lightx2v", "steps": 4, "cfg": 1.0},
         "identity": 0, "face": "", "min_ram_gb": 24, "recommended": False,
@@ -468,7 +468,7 @@ VIDEO_MODELS = [
                      {"id": "q80", "label": "Q8_0", "parts": {"diffusion": "hy15-i2v-q80"}}],
         "defaults": {"steps": 20, "cfg": 6.0, "sampler": "euler", "flow_shift": 5.0,
                      "negative": "low quality, blurry, distorted, static, watermark, subtitles"},
-        "video": {"fps": 24, "frame_step": 4, "align": 16, "max_seconds": 5,
+        "video": {"tile_vae": True, "fps": 24, "frame_step": 4, "align": 16, "max_seconds": 5,
                   "default_seconds": 3, "sizes": ["480p"]},
         "turbo": {},
         "identity": 2, "face": "start", "min_ram_gb": 24, "recommended": False,
@@ -538,7 +538,7 @@ VIDEO_MODELS = [
 VIDEO_LORA_FAMILIES = {
     "wan-5b": ["wan-5b"], "wan-1.3b": ["wan-1.3b"], "wan-14b": ["wan-14b"],
     "wan22-a14b": ["wan-14b"], "ltx2": ["ltx2"],
-    "hunyuan15": [], "lingbot": [], "minimax-h3": [],
+    "hunyuan15": ["hunyuan15"], "lingbot": [], "minimax-h3": [],
 }
 
 
@@ -699,6 +699,83 @@ def video_size(m, size="480p", aspect=None, src=None):
         rw, rh = ASPECTS.get(aspect, (16, 9))
     scale = (area / float(rw * rh)) ** 0.5
     return _snap(rw * scale, align), _snap(rh * scale, align)
+
+
+# ── fitting a clip into the GPU ─────────────────────────────────────────────
+#
+# What a video model needs on the card is mostly the clip itself, not the
+# weights: engine 1204 runs a model one block at a time (weights stream in
+# from RAM in low-memory mode), but one block still holds the activations of
+# EVERY frame at once. A Wan 14B block at 5 s of 832x480 needs 6.7 GB; an 8 GB
+# RTX 3050 has about 5.9 GB free under a desktop, and no offloading changes
+# that -- so 3 s worked and 4 s failed "even in low-memory mode" (tester
+# report). The engine measures this before running and says how much it
+# needs and how much there is; the clip is made again with less work per
+# block (fewer pixels, the same length), and what fit is remembered per GPU
+# so the next clip starts at a size that fits.
+
+FIT_MARGIN = 0.88      # the need grows a little with the weights and buffers
+FIT_MIN_SIDE = 256     # below this a clip is not worth making: cut length
+
+
+def _fit_path():
+    return os.path.join(cache_dir(), "fit.json")
+
+
+def fit_key(m, v, backend, vram_mb):
+    return "%s|%s|%s|%d" % (m["id"], v["id"], backend or "cpu", int(vram_mb or 0))
+
+
+def _load_fit():
+    try:
+        with open(_fit_path(), encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def fit_limit(key):
+    """The most pixels x frames this model made on this GPU (0 = unknown)."""
+    try:
+        return int(_load_fit().get(key) or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def remember_fit(key, work):
+    d = _load_fit()
+    d[key] = int(work)
+    try:
+        os.makedirs(cache_dir(), exist_ok=True)
+        tmp = _fit_path() + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(d, fh)
+        os.replace(tmp, _fit_path())
+    except OSError:
+        pass
+
+
+def shrink_clip(m, width, height, frames, factor):
+    """(width, height, frames) with about `factor` of the work: the picture
+    gets smaller first (the length is what the person asked for), down to
+    FIT_MIN_SIDE on the short side; only past that the clip gets shorter."""
+    vid = m.get("video", {})
+    align = vid.get("align", 16)
+    step = vid.get("frame_step", 4)
+    off = vid.get("frame_offset", 1)
+    factor = max(0.05, min(1.0, factor))
+    short = float(min(width, height))
+    floor = min(1.0, (FIT_MIN_SIDE / short) ** 2) if short > 0 else 1.0
+    k = max(factor, floor) ** 0.5
+    w2 = max(align, int(width * k) // align * align)
+    h2 = max(align, int(height * k) // align * align)
+    rest = factor * (width * height) / float(w2 * h2)
+    f2 = frames
+    if rest < 1.0:
+        n = int((frames - off) * rest)
+        f2 = max(step + off, (n // step) * step + off)
+    return w2, h2, min(f2, frames)
 
 
 # ── turning the engine's output into a video ────────────────────────────────
@@ -952,7 +1029,14 @@ def build_video_argv(engine, m, v, s, prompt, out_path, width, height, frames, s
     # Encoding a picture or a control video has no out-of-memory retry
     # upstream (decoding does), so every mode that encodes one is tiled --
     # the same 8 GB failure the Image page's edits had.
-    if mode != "t2v" or safe or low_memory:
+    #
+    # Decoding is tiled too wherever a whole clip will not fit at once:
+    # HunyuanVideo 1.5's VAE asks for 25 GB to decode even 9 frames of 480p
+    # untiled (measured on engine 1204) -- on an 8 GB card that is the run
+    # failing at its very end -- and every video VAE grows with the clip, so
+    # a GPU under 16 GB always tiles.
+    if mode != "t2v" or safe or low_memory or vid.get("tile_vae") \
+            or (backend != "cpu" and 0 < int(vram_mb or 0) < 16384):
         argv += ["--vae-tiling"]
     return argv
 
@@ -1093,6 +1177,16 @@ def cmd_generate(args, out):
     info = img.engine_info()
     backend = info["backend"] or "cpu"
     vram = img.gpu_vram_mb()
+    key = fit_key(m, v, backend, vram)
+    limit = fit_limit(key) if backend != "cpu" else 0
+    prefit = bool(limit and width * height * frames > limit)
+    if prefit:
+        w0, h0, f0 = width, height, frames
+        width, height, frames = shrink_clip(m, width, height, frames,
+                                            limit / float(width * height * frames))
+        out.event("status", code="fit",
+                  text="%dx%d, %d frames did not fit on this GPU before: making it at %dx%d, %d frames"
+                       % (w0, h0, f0, width, height, frames))
     s = video_settings(m, bool(args.turbo), steps=args.steps, cfg=args.cfg, negative=args.negative)
     user_loras = img.resolve_loras(m, mode, args.lora, out)
     if user_loras is None:
@@ -1131,18 +1225,9 @@ def cmd_generate(args, out):
               steps=s["steps"], backend=backend, turbo=s["turbo"], path=stem)
     t0 = time.monotonic()
     ok, reason, parser, safe = False, "", None, False
-    for attempt in (1, 2):
-        safe = attempt == 2
-        light = bool(args.light_vae)
-        if safe:
-            # The low-memory shape: weights in RAM, tiled VAE, the 22 MB
-            # decoder when it is here, and no bigger than 480p.
-            light = True
-            w480, h480 = video_size(m, "480p", args.aspect, None if mode == "r2v" else src_dims)
-            if width * height > w480 * h480:
-                width, height = w480, h480
-            out.event("status", code="retry",
-                      text="retrying in low-memory mode (%dx%d)" % (width, height))
+    fitted = 0
+    while True:
+        light = bool(args.light_vae) or safe
         argv = build_video_argv(engine, m, v, s, prompt, avi, width, height, frames, seed,
                                 mode, image, args.end_image, control_dir, backend, safe, vram,
                                 low_memory=bool(args.low_memory), light_vae=light)
@@ -1150,8 +1235,42 @@ def cmd_generate(args, out):
         ok = rc == 0 and os.path.isfile(avi)
         if not ok and rc == 0 and os.path.isfile(os.path.splitext(avi)[0] + ".png"):
             reason = "the engine made a single picture, not a video"
-        if ok or rc in (-15, 130, 143) or attempt == 2:
+        if ok or rc in (-15, 130, 143):
             break
+        short = parser.vram_short if parser and parser.oom else None
+        if short and backend != "cpu" and fitted < 3:
+            # The engine said exactly how much the clip needs and how much
+            # the card has: make it again with that much less work per block.
+            need, avail = short
+            work = width * height * frames
+            w2, h2, f2 = shrink_clip(m, width, height, frames, avail * FIT_MARGIN / need)
+            if (w2, h2, f2) != (width, height, frames):
+                fitted += 1
+                remember_fit(key, w2 * h2 * f2)
+                out.event("status", code="fit",
+                          text="this clip needs %.1f GB of video memory at %dx%d and the GPU has "
+                               "%.1f GB free: making it at %dx%d, %d frames"
+                               % (need / 1024.0, width, height, avail / 1024.0, w2, h2, f2))
+                width, height, frames = w2, h2, f2
+                if mode == "v2v":
+                    control_dir, err = control_frames(args.video, width, height, fps, frames, out)
+                    if not control_dir:
+                        out.event("error", code="no-input", text=err)
+                        return 1
+                continue
+        if safe:
+            break
+        # Any other failure: once more in the low-memory shape -- weights
+        # in RAM, tiled VAE, the 22 MB decoder when it is here, and no
+        # bigger than 480p.
+        safe = True
+        w480, h480 = video_size(m, "480p", args.aspect, None if mode == "r2v" else src_dims)
+        if width * height > w480 * h480:
+            width, height = w480, h480
+        out.event("status", code="retry",
+                  text="retrying in low-memory mode (%dx%d)" % (width, height))
+    if ok and fitted:
+        remember_fit(key, width * height * frames)
 
     if not ok:
         out.event("error", code="oom" if parser and parser.oom else "engine",
@@ -1200,7 +1319,8 @@ def cmd_generate(args, out):
             "seconds": secs, "created": int(time.time())}
     img.write_sidecar(stem + ".json", meta)
     out.event("done", path=final, poster=meta["poster"], seconds=secs, seed=seed,
-              width=width, height=height, frames=frames, fps=fps, low_memory=safe)
+              width=width, height=height, frames=frames, fps=fps, low_memory=safe,
+              fitted=bool(fitted or prefit))
     return 0
 
 

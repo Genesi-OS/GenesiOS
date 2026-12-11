@@ -318,6 +318,17 @@ if "FAILME" in text or ("OOMME" in text and "--offload-to-cpu" not in text):
 jpeg = bytes.fromhex(%r)
 n = int(argv[argv.index("--video-frames") + 1])
 w, h = int(argv[argv.index("-W") + 1]), int(argv[argv.index("-H") + 1])
+cap = int(os.environ.get("GENESI_FAKE_VRAM_WORK", "0"))
+if cap and w * h * n > cap:
+    # Engine 1204's own refusal, word for word from a real RTX 3050 log.
+    need, avail = 5000.0 * w * h * n / cap, 5000.0
+    pc = ("device memory precheck on CUDA0: need %%.2f MB device / %%.2f MB budget, available %%.2f MB "
+          "device / %%.2f MB budget" %% (need, need + 16, avail, avail + 76))
+    print("[W] " + pc + " --- execution_engine.cpp:1034")
+    print("[E] Wan2.2-I2V-14B segment 2/42 (wan.blocks.0) failed during weight preparation --- execution_engine.cpp:641")
+    print("[E] generate failed: line 105, column 15: Wan2.2-I2V-14B segment 2/42 (wan.blocks.0) failed during "
+          "weight preparation: " + pc + " --- main.cpp:834")
+    sys.exit(1)
 fps = int(argv[argv.index("--fps") + 1])
 sys.stdout.write("[INFO ] loading model\n")
 for i in range(1, 4):
@@ -406,7 +417,7 @@ check(opt(a, "--video-frames") == "49" and opt(a, "--fps") == "24" and opt(a, "-
       "2 s at 24 fps is 49 frames, at 832x480", a)
 check(opt(a, "--flow-shift") == "5.0" and opt(a, "--steps") == "30" and opt(a, "-n"),
       "the model's own shift, steps and negative prompt are used", a)
-check("-i" not in a and "--vae-tiling" not in a, "text to video takes no picture and is not tiled", a)
+check("-i" not in a, "text to video takes no picture", a)
 phases = [e.get("phase") for e in ev if e.get("event") in ("progress", "phase")]
 check("load" in phases and "sample" in phases and "decode" in phases, "load, steps and decode reach the page", phases)
 clip = Path(done[0]["path"]) if done else Path("x")
@@ -645,6 +656,95 @@ for mid in ("ltx23", "ltx25", "ltx25-dev"):
 rc, ev = run(mod, "lora", "import", str(tmp / "ltx-kohya.safetensors"), "--name", "Clay Look", "--trigger", "claymation")
 check(rc == 0 and ev[-1].get("family") == "ltx2", "an LTX-2 LoRA imports as ltx2", ev[-1:])
 
+# HunyuanVideo 1.5: FLUX's block names at width 2048. Layouts read from the
+# Comfy-Org lightx2v LoRA (comfy), musubi/kohya, and RoMALab's PEFT LoRA
+# (diffusers).
+HY_KEYS = {
+    "comfy": ["diffusion_model.double_blocks.0.img_attn.qkv.lora_down.weight",
+              "diffusion_model.double_blocks.0.img_attn.qkv.lora_up.weight",
+              "diffusion_model.byt5_in.fc1.lora_down.weight"],
+    "kohya": ["lora_unet_double_blocks_0_img_attn_qkv.lora_down.weight",
+              "lora_unet_double_blocks_0_txt_mlp_0.lora_down.weight"],
+}
+for style, keys in HY_KEYS.items():
+    f = tmp / ("hy-%s.safetensors" % style)
+    fake_lora(f, keys, lambda k: [32, 2048] if "down" in k else [6144, 32])
+    check(img.detect_lora_family(str(f)) == "hunyuan15", "a HunyuanVideo 1.5 LoRA (%s keys) is recognized" % style,
+          img.detect_lora_family(str(f)))
+fluxl = tmp / "flux1.safetensors"
+fake_lora(fluxl, ["diffusion_model.double_blocks.0.img_attn.qkv.lora_down.weight",
+                  "diffusion_model.single_blocks.0.linear1.lora_down.weight"], lambda k: [16, 3072])
+check(img.detect_lora_family(str(fluxl)) == "flux", "a FLUX LoRA (3072 wide, single blocks) is still FLUX")
+fluxd = tmp / "flux1-double-only.safetensors"
+fake_lora(fluxd, ["diffusion_model.double_blocks.0.img_attn.qkv.lora_down.weight"], lambda k: [16, 3072])
+check(img.detect_lora_family(str(fluxd)) == "flux", "a FLUX LoRA that trained only double blocks is still FLUX")
+
+def real_lora(path, tensors):
+    """A safetensors file with real F32 data: {name: (shape, values)}."""
+    hdr, blob = {}, b""
+    for name, (shape, vals) in tensors.items():
+        b = struct.pack("<%df" % len(vals), *vals)
+        hdr[name] = {"dtype": "F32", "shape": shape, "data_offsets": [len(blob), len(blob) + len(b)]}
+        blob += b
+    h = json.dumps(hdr).encode()
+    Path(path).write_bytes(struct.pack("<Q", len(h)) + h + blob)
+
+def read_st(path):
+    raw = Path(path).read_bytes()
+    n = struct.unpack("<Q", raw[:8])[0]
+    hdr = json.loads(raw[8:8 + n])
+    def t(name):
+        a, b = hdr[name]["data_offsets"]
+        return list(struct.unpack("<%df" % ((b - a) // 4), raw[8 + n + a:8 + n + b]))
+    return hdr, t
+
+D, R = 2048, 2
+import random as _r
+_r.seed(7)
+diff = {}
+pre = "transformer.transformer_blocks.3."
+for mname in ("attn.to_q", "attn.to_k", "attn.to_v", "ff.net.2", "norm1.linear"):
+    cin = 8192 if mname == "ff.net.2" else D
+    diff[pre + mname + ".lora_A.weight"] = ([R, cin], [_r.uniform(-1, 1) for _ in range(R * cin)])
+    diff[pre + mname + ".lora_B.weight"] = ([D, R], [_r.uniform(-1, 1) for _ in range(D * R)])
+hyd = tmp / "hy-diffusers.safetensors"
+real_lora(hyd, diff)
+check(img.detect_lora_family(str(hyd)) == "hunyuan15-diffusers",
+      "a HunyuanVideo 1.5 LoRA in diffusers names is recognized as such", img.detect_lora_family(str(hyd)))
+rc, ev = run(mod, "lora", "import", str(hyd), "--name", "Paper Craft")
+lo = img.lora_by_id("paper-craft")
+check(rc == 0 and ev[-1].get("family") == "hunyuan15" and lo and lo["family"] == "hunyuan15"
+      and any(e.get("code") == "lora-partial" for e in ev),
+      "it imports as a Hunyuan 1.5 LoRA, saying what had to be left out (the modulation)", ev[-3:])
+hdr, t = read_st(os.path.join(img.models_dir(), lo["file"]))
+qkv = "diffusion_model.double_blocks.3.img_attn.qkv."
+check(hdr[qkv + "lora_down.weight"]["shape"] == [3 * R, D] and hdr[qkv + "lora_up.weight"]["shape"] == [3 * D, R * 3]
+      and "diffusion_model.double_blocks.3.img_mlp.2.lora_down.weight" in hdr
+      and not any("norm1" in k or "transformer_blocks" in k for k in hdr),
+      "q, k and v become one fused qkv LoRA in the engine's names", sorted(hdr)[:6])
+down, up = t(qkv + "lora_down.weight"), t(qkv + "lora_up.weight")
+_, ts = read_st(hyd)
+ok_math = True
+for part, nm in enumerate(("to_q", "to_k", "to_v")):
+    A, B = ts(pre + "attn.%s.lora_A.weight" % nm), ts(pre + "attn.%s.lora_B.weight" % nm)
+    for row, col in ((0, 0), (D - 1, 5), (777, D - 1)):
+        want = sum(B[row * R + r] * A[r * D + col] for r in range(R))
+        got = sum(up[(part * D + row) * 3 * R + r] * down[r * D + col] for r in range(3 * R))
+        ok_math = ok_math and abs(want - got) < 1e-4
+check(ok_math, "the fused LoRA changes the qkv weight exactly as q, k and v did apart")
+check(mod.video_state(mod.video_model("hy15-t2v"))["lora_families"] == ["hunyuan15"]
+      and mod.video_state(mod.video_model("hy15-i2v"))["lora_families"] == ["hunyuan15"],
+      "both HunyuanVideo 1.5 models take Hunyuan 1.5 LoRAs")
+# One imported before this release read as FLUX: 'lora list' looks again.
+old_hy = Path(img.models_dir()) / "userlora-old-hy.safetensors"
+shutil.copyfile(tmp / "hy-comfy.safetensors", old_hy)
+items = img.load_loras()
+items.append({"id": "old-hy", "name": "Old Hy", "file": old_hy.name, "family": "flux", "weight": 0.8})
+img.save_loras(items)
+rc, ev = run(mod, "lora", "list")
+check(rc == 0 and img.lora_by_id("old-hy")["family"] == "hunyuan15",
+      "a Hunyuan LoRA imported as FLUX before is read again as Hunyuan 1.5", img.lora_by_id("old-hy"))
+
 # LTX-2.5: its text encoder is MADE (bf16 -> Q4_K by the engine), once.
 src_enc = Path(img.component_path("ltx25-gemma4-bf16"))
 enc = Path(img.component_path("ltx25-gemma4-q4k"))
@@ -724,6 +824,87 @@ check(rc == 0 and opt(a, "--llm") == img.component_path("qwen25vl-7b-q4km")
       and opt(a, "--t5xxl") == img.component_path("hy15-byt5") and opt(a, "--steps") == "4"
       and "hunyuanvideo1.5_t2v_480p_lightx2v" in opt(a, "-p"),
       "HunyuanVideo 1.5 reads the prompt with Qwen2.5-VL + ByT5, and Turbo is its 4-step LoRA", a)
+rc, ev = run(mod, "generate", "--model", "hy15-t2v", "--prompt", "a paper boat", "--turbo",
+             "--lora", "paper-craft:0.9")
+pr = opt(last_argv(), "-p")
+check(rc == 0 and "<lora:userlora-paper-craft:0.9>" in pr and "hunyuanvideo1.5_t2v_480p_lightx2v" in pr,
+      "a user's Hunyuan LoRA runs on top of the Turbo LoRA", pr)
+check("--vae-tiling" in last_argv(), "HunyuanVideo 1.5 always decodes tiled (25 GB untiled, even for 9 frames)")
+rc, ev = run(mod, "generate", "--model", "wan22-ti2v-5b", "--prompt", "a red kite")
+check(rc == 0 and "--vae-tiling" in last_argv(), "on an 8 GB GPU every video decodes tiled", last_argv())
+os.environ["GENESI_IMAGE_VRAM_MB"] = "24576"
+rc, ev = run(mod, "generate", "--model", "wan22-ti2v-5b", "--prompt", "a red kite")
+check(rc == 0 and "--vae-tiling" not in last_argv(), "on a 24 GB GPU a Wan text-to-video clip decodes whole")
+rc, ev = run(mod, "generate", "--model", "hy15-t2v", "--prompt", "a paper boat")
+check(rc == 0 and "--vae-tiling" in last_argv(), "...but HunyuanVideo 1.5 is tiled even there")
+os.environ["GENESI_IMAGE_VRAM_MB"] = "8192"
+rc, ev = run(mod, "generate", "--model", "hy15-t2v", "--prompt", "x", "--lora", "clay-look")
+check(rc == 2 and ev[-1].get("code") == "lora-mismatch", "an LTX LoRA is refused on Hunyuan", ev[-1:])
+
+# ── fitting a clip into the GPU ─────────────────────────────────────────────
+print("== fitting a clip into the GPU ==")
+USER_LOG = (
+    "[W] model manager memory on CUDA0: reported free 5937.12 MiB / total 7859.56 MiB --- model_manager.cpp:2216\n"
+    "[W] device memory precheck on CUDA0: need 6689.95 MB device / 6705.88 MB budget, available 5937.12 MB "
+    "device / 6013.12 MB budget --- execution_engine.cpp:1034\n"
+    "[E] Wan2.2-I2V-14B segment 2/42 (wan.blocks.0) failed during weight preparation --- execution_engine.cpp:641\n"
+    "[E] generate failed: line 105, column 15: Wan2.2-I2V-14B segment 2/42 (wan.blocks.0) failed during weight "
+    "preparation: device memory precheck on CUDA0: need 6689.95 MB device / 6705.88 MB budget, available "
+    "5937.12 MB device / 6013.12 MB budget --- main.cpp:834\n")
+pp = img.ProgressParser()
+pp.feed(USER_LOG)
+check(pp.oom and pp.vram_short == (6689.95, 5937.12),
+      "the RTX 3050 report's VRAM refusal reads as out of memory, with what it needs and what there is",
+      (pp.oom, pp.vram_short))
+pw = img.ProgressParser()
+pw.feed("[W] device memory precheck on CUDA0: need 10.00 MB device / 9.00 MB budget, available 5.00 MB device "
+        "/ 6.00 MB budget. Continuing with the backend allocation --- execution_engine.cpp:1029\n")
+check(not pw.oom, "the same numbers in a warning the engine goes past are not a failure")
+m14 = mod.video_model("wan22-i2v-a14b")
+w2, h2, f2 = mod.shrink_clip(m14, 832, 480, 65, 5937.12 * mod.FIT_MARGIN / 6689.95)
+check(f2 == 65 and w2 % 16 == 0 and h2 % 16 == 0 and w2 * h2 <= 832 * 480 * 0.79 and w2 * h2 >= 832 * 480 * 0.6,
+      "a clip that is too big keeps its length and loses pixels, in the model's alignment", (w2, h2, f2))
+w3, h3, f3 = mod.shrink_clip(m14, 832, 480, 81, 0.1)
+check(min(w3, h3) >= mod.FIT_MIN_SIDE - 16 and f3 < 81 and (f3 - 1) % 4 == 0,
+      "past the smallest useful picture the clip gets shorter instead, still 4N+1 frames", (w3, h3, f3))
+mm = mod.video_model("mmh3-fl2va")
+w4, h4, f4 = mod.shrink_clip(mm, 832, 480, 107, 0.15)
+check((f4 - 5) % 17 == 0, "MiniMax-H3 keeps its 17N+5 frames when it is cut", f4)
+
+def engine_runs():
+    return sum(1 for line in argv_log.read_text().splitlines() if '"vid_gen"' in line)
+
+fitfile = Path(mod._fit_path())
+if fitfile.exists():
+    fitfile.unlink()
+rc, ev = run(mod, "generate", "--model", "wan22-ti2v-5b", "--prompt", "a red kite", "--seconds", "5")
+a = last_argv()
+W0, H0, F0 = int(opt(a, "-W")), int(opt(a, "-H")), int(opt(a, "--video-frames"))
+os.environ["GENESI_FAKE_VRAM_WORK"] = str(int(W0 * H0 * F0 * 0.6))
+n0 = engine_runs()
+rc, ev = run(mod, "generate", "--model", "wan22-ti2v-5b", "--prompt", "a red kite", "--seconds", "5")
+a = last_argv()
+W1, H1, F1 = int(opt(a, "-W")), int(opt(a, "-H")), int(opt(a, "--video-frames"))
+check(rc == 0 and F1 == F0 and W1 * H1 * F1 <= W0 * H0 * F0 * 0.6 and W1 % 32 == 0 and H1 % 32 == 0
+      and any(e.get("code") == "fit" for e in ev) and ev[-1].get("fitted")
+      and ev[-1].get("width") == W1 and "--offload-to-cpu" not in a,
+      "a clip the GPU refuses is made again smaller, same length, and the page is told", (W0, H0, F0, W1, H1, F1, ev[-3:]))
+check(engine_runs() == n0 + 2 and fitfile.is_file(), "it took one more run, and what fit is remembered",
+      engine_runs() - n0)
+n0 = engine_runs()
+rc, ev = run(mod, "generate", "--model", "wan22-ti2v-5b", "--prompt", "a red kite", "--seconds", "5")
+check(rc == 0 and engine_runs() == n0 + 1 and any(e.get("code") == "fit" for e in ev)
+      and ev[-1].get("fitted"), "the next clip starts at a size that fits: no failed run first", engine_runs() - n0)
+rc, ev = run(mod, "generate", "--model", "wan22-ti2v-5b", "--prompt", "a red kite", "--seconds", "2")
+a = last_argv()
+check(rc == 0 and (int(opt(a, "-W")), int(opt(a, "-H"))) == (W0, H0) and not ev[-1].get("fitted"),
+      "a shorter clip that fits keeps the full size", opt(a, "-W"))
+os.environ["GENESI_FAKE_VRAM_WORK"] = "1000"
+rc, ev = run(mod, "generate", "--model", "wan22-ti2v-5b", "--prompt", "a red kite", "--seconds", "5")
+check(rc == 1 and ev[-1].get("code") == "oom" and "out of video memory" in ev[-1].get("text", ""),
+      "when nothing fits the error says out of video memory, not the engine's raw line", ev[-1:])
+del os.environ["GENESI_FAKE_VRAM_WORK"]
+fitfile.unlink()
 
 # ── gallery and removal ────────────────────────────────────────────────────
 print("== gallery and removal ==")
