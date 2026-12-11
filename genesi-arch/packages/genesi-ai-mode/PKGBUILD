@@ -1805,7 +1805,20 @@ pkgver=1.0.0
 # LTX LoRAs, HunyuanVideo 1.5, LingBot, MiniMax-H3), validated by the user,
 # together with the light-Plasma colour fix of 224/225. Same code on both
 # channels from here.
-pkgrel=226
+# pkgrel 227: a clip or picture too big for the GPU is made smaller instead of
+# failing. Engine 1204 refuses up front ("device memory precheck ... need X
+# MB, available Y MB") -- a Wan 14B block at 4-5 s of 480p needs 6.7 GB, an
+# 8 GB RTX 3050 has 5.9 GB free, and offloading weights cannot help: it is
+# the clip's own activations (tester report: 3 s worked, more failed even in
+# low-memory mode). That line was not read as out of memory at all. Now the
+# numbers are parsed, the run is made again with that much less work (fewer
+# pixels, the same length), and what fit is remembered per model and GPU
+# (~/.cache/genesi-ai-video/fit.json) so the next clip starts at a size that
+# fits. Same on the Image page, down to 512x512. HunyuanVideo 1.5 LoRAs: they
+# read as FLUX (same block names) and the page said Hunyuan takes no LoRAs;
+# now recognized by width (2048), and diffusers-named ones are rewritten to
+# the names the engine reads (q/k/v fused into qkv, exact).
+pkgrel=227
 pkgdesc='Genesi OS AI Mode - adaptive, reversible local-AI optimizer (CPU/GPU/power) + Plasma 6 widget + monitor app'
 arch=('any')
 url='https://github.com/Genesi-OS/GenesiOS'

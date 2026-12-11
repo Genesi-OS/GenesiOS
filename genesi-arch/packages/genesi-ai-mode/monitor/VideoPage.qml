@@ -262,7 +262,8 @@ Item {
         return ({ "wan-1.3b": "Wan 2.1 1.3B", "wan-5b": "Wan 2.2 5B", "wan-14b": "Wan 14B (2.1 / 2.2)",
                   "wan": tr("Wan (size unknown)", "Wan (tamanho desconhecido)"),
                   "sdxl": "SDXL", "sd15": "SD 1.5", "flux": "FLUX", "qwen": "Qwen-Image",
-                  "zimage": "Z-Image" })[f] || tr("unknown base", "base desconhecida")
+                  "zimage": "Z-Image", "ltx2": "LTX-2 (2.3 / 2.5)", "hunyuan15": "HunyuanVideo 1.5",
+                  "qwen21": "Qwen-Image 2.1", "moss": "MOSS-Image" })[f] || tr("unknown base", "base desconhecida")
     }
 
     function phaseText() {
@@ -459,7 +460,11 @@ Item {
                                  audio: !!(root.activeModel() && root.activeModel().audio),
                                  prompt: prompt.text.trim(), seconds: ev.seconds }
                 if (ev.seed !== undefined) root.seed = ev.seed
-                if (ev.low_memory)
+                if (ev.fitted)
+                    root.runStatus = root.tr("Made at %1x%2 so it fits in your GPU's memory.",
+                                             "Feito em %1x%2 pra caber na memória da sua GPU.")
+                                         .arg(ev.width).arg(ev.height)
+                else if (ev.low_memory)
                     root.runStatus = root.tr("Made in low-memory mode (smaller size).",
                                              "Feito no modo econômico (tamanho menor).")
             } else if (ev.event === "error") {
@@ -1225,8 +1230,8 @@ Item {
                                 : root.loras.length === 0
                                 ? root.tr("A LoRA adds a style, a motion or a character on top of a model. You download them yourself and import them here.",
                                           "Uma LoRA adiciona um estilo, um movimento ou um personagem em cima de um modelo. Você baixa por fora e importa aqui.")
-                                : root.tr("None of your LoRAs fit this model. A video LoRA only works on the Wan size it was made for: 1.3B, 5B or 14B.",
-                                          "Nenhuma das suas LoRAs serve pra esse modelo. Uma LoRA de vídeo só funciona no tamanho de Wan pra qual foi feita: 1.3B, 5B ou 14B.")
+                                : root.tr("None of your LoRAs fit this model. A video LoRA only works on the model it was made for (Wan 1.3B, 5B or 14B, LTX-2, HunyuanVideo 1.5).",
+                                          "Nenhuma das suas LoRAs serve pra esse modelo. Uma LoRA de vídeo só funciona no modelo pra qual foi feita (Wan 1.3B, 5B ou 14B, LTX-2, HunyuanVideo 1.5).")
                         }
                         Repeater {
                             model: loraCard.ok

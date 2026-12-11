@@ -284,6 +284,14 @@ if "-M" in argv and argv[argv.index("-M") + 1] == "convert":
     open(out, "wb").write(b"GGUF-converted")
     print("\n[INFO ] convert success"); sys.exit(0)
 text = " ".join(argv)
+cap = int(os.environ.get("GENESI_FAKE_VRAM_PIXELS", "0"))
+if cap and "-W" in argv and int(argv[argv.index("-W") + 1]) * int(argv[argv.index("-H") + 1]) > cap:
+    w, h = int(argv[argv.index("-W") + 1]), int(argv[argv.index("-H") + 1])
+    need = 4000.0 * w * h / cap
+    print("[E] generate failed: segment 2/60 failed during weight preparation: device memory precheck on "
+          "CUDA0: need %%.2f MB device / %%.2f MB budget, available 4000.00 MB device / 4076.00 MB budget "
+          "--- main.cpp:834" %% (need, need + 16))
+    sys.exit(1)
 if "FAILME" in text or ("OOMME" in text and "--offload-to-cpu" not in text):
     print("[ERROR] ggml_vulkan: Device memory allocation of size 1610612736 failed.")
     print("[ERROR] encode_first_stage failed")
@@ -394,6 +402,22 @@ check(err and "generate failed" not in err[0]["text"] and err[0].get("code") == 
       and "memory" in err[0]["text"], "the error says why (out of video memory), not sd-cli's generic last line", err)
 check(err and Path(err[0].get("log", "")).is_file() and "Device memory allocation" in Path(err[0]["log"]).read_text(),
       "the full engine output is kept in last-run.log for the page's Show details", err)
+
+# Engine 1204 refuses up front when the card cannot hold the picture, and
+# says by how much: past the low-memory retry, it is made that much smaller.
+os.environ["GENESI_FAKE_VRAM_PIXELS"] = str(600 * 600)
+rc, ev = run(mod, "generate", "--model", "m1", "--prompt", "a lighthouse")
+a = last_argv()
+W, H = int(a[a.index("-W") + 1]), int(a[a.index("-H") + 1])
+done = [e for e in ev if e.get("event") == "done"]
+check(rc == 0 and W * H <= 600 * 600 and W * H >= 512 * 512 and any(e.get("code") == "fit" for e in ev)
+      and done and done[0].get("fitted"),
+      "a picture the GPU refuses is made at the size the engine says fits, and the page is told", (W, H, ev[-3:]))
+os.environ["GENESI_FAKE_VRAM_PIXELS"] = "1000"
+rc, ev = run(mod, "generate", "--model", "m1", "--prompt", "a lighthouse")
+check(rc == 1 and ev[-1].get("code") == "oom" and "out of video memory" in ev[-1].get("text", ""),
+      "when nothing fits, it stops at 512x512 and says out of video memory", ev[-1:])
+del os.environ["GENESI_FAKE_VRAM_PIXELS"]
 
 # ── upscale ─────────────────────────────────────────────────────────────────
 rc, ev = run(mod, "upscale", "--in", str(src))
