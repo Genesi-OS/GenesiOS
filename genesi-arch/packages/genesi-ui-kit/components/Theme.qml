@@ -56,8 +56,14 @@ Item {
     // which is the thing that was landing on Breeze. The scheme file is the
     // same source genesi-caelestia-theme-sync reads, so preferring it means
     // these apps and the shell cannot disagree about what the scheme is.
-    readonly property color sysBg:     t.fromScheme("surface", Kirigami.Theme.backgroundColor)
-    readonly property color sysText:   t.fromScheme("onSurface", Kirigami.Theme.textColor)
+    //
+    // ...but when NOT following, the surfaces below are the pinned dark navy,
+    // so the background and text these derive from must be the pinned ones
+    // too. Taking them from Kirigami here painted a light Plasma scheme's
+    // black text (and, via `dark` = false, near-white cards) onto the dark
+    // window: unreadable Genesi Find on KDE (tester report, 2026-12-10).
+    readonly property color sysBg:     t.fromScheme("surface", "#040b17")
+    readonly property color sysText:   t.fromScheme("onSurface", "#e8f0f8")
     readonly property color sysAccent: t.fromScheme("primary", Kirigami.Theme.highlightColor)
     readonly property real  sysLum:    0.299 * sysBg.r + 0.587 * sysBg.g + 0.114 * sysBg.b
     readonly property bool  dark:      !(sysLum >= 0.5)
