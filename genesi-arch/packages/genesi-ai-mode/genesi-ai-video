@@ -144,7 +144,90 @@ VIDEO_COMPONENTS = {
     "ltx23-connectors": C("ltx-2.3-22b-distilled_embeddings_connectors.safetensors", HF + "unsloth/LTX-2.3-GGUF/resolve/main/text_encoders/ltx-2.3-22b-distilled_embeddings_connectors.safetensors", 2312144712, "c61cbb396e2a8175d8b2da51f0fdac885a4ccd22c9f64dafa5aa2c455dc8a507"),
     "ltx23-video-vae": C("ltx-2.3-22b-distilled_video_vae.safetensors", HF + "unsloth/LTX-2.3-GGUF/resolve/main/vae/ltx-2.3-22b-distilled_video_vae.safetensors", 1452256522, "e68d6d8f8a42942ac9b862cc315beb3bc30805a8876c7ad63ba5bf7a2b8e168a"),
     "ltx23-audio-vae": C("ltx-2.3-22b-distilled_audio_vae.safetensors", HF + "unsloth/LTX-2.3-GGUF/resolve/main/vae/ltx-2.3-22b-distilled_audio_vae.safetensors", 364853140, "3cd6a6eb8cb28f5ecc12f1f3126952b2a3d2b0b42ad3270e63cefafafe0d9b57"),
+    # LTX-2.5 (video WITH sound): every quantization there is, distilled
+    # (8 steps) and dev (full). unsloth's set, plus the K_S/_0/_1 types
+    # only vantagewithai's carries -- the GGUF the engine's own guide links.
+    "ltx25-dist-q2k": C("ltx-2.5-22b-distilled-Q2_K.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-Q2_K.gguf", 8459002240, "661954232aac0515d1052efe8c990276fd5e78729cf74d56846bf5505529f671"),
+    "ltx25-dist-udq2kxl": C("ltx-2.5-22b-distilled-UD-Q2_K_XL.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-UD-Q2_K_XL.gguf", 9500270976, "d6fdc7e117f1a9780bdbe15c898d63c12a7d747847f54b276b69a6be5ce3c57d"),
+    "ltx25-dist-q3ks": C("ltx-2.5-22b-distilled-transformer-Q3_K_S.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-transformer-Q3_K_S.gguf", 12649891200, "ffcd5b3e0e3f99eb5bbaf2636d6de6e550fcbd4c15b83091682627fee52b3c78"),
+    "ltx25-dist-q3km": C("ltx-2.5-22b-distilled-Q3_K_M.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-Q3_K_M.gguf", 11298283904, "09f62757fbf959ff767ac25e7fbe354067e1fe6bbeec8d5d022fe817268efcab"),
+    "ltx25-dist-udq3kxl": C("ltx-2.5-22b-distilled-UD-Q3_K_XL.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-UD-Q3_K_XL.gguf", 12000207232, "252fef358340eba8d8a0427641b56e1d034ad1f4f8c307a507b7b265a0f8ff22"),
+    "ltx25-dist-q40": C("ltx-2.5-22b-distilled-transformer-Q4_0.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-transformer-Q4_0.gguf", 15241666944, "c8daacd387f03db24017bd5a4c77209abd50fc35d00d62f907f0c52048ce40bc"),
+    "ltx25-dist-q41": C("ltx-2.5-22b-distilled-transformer-Q4_1.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-transformer-Q4_1.gguf", 15525249408, "52934d8815168a62d555c94df1c7821c89c2f2519a0b293a61b4b1f0580953b2"),
+    "ltx25-dist-q4ks": C("ltx-2.5-22b-distilled-transformer-Q4_K_S.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-transformer-Q4_K_S.gguf", 15327650176, "73cf89811345c1d567510a225443970d997743b71f96f9e5313c221798b9ec54"),
+    "ltx25-dist-q4km": C("ltx-2.5-22b-distilled-Q4_K_M.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-Q4_K_M.gguf", 13584703872, "ba40d53770314e69e88361661e55c6cc3b12a363646ba2ea53c8bcd459b66747"),
+    "ltx25-dist-udq4kxl": C("ltx-2.5-22b-distilled-UD-Q4_K_XL.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-UD-Q4_K_XL.gguf", 14000234880, "55442750eb0013d94fffaa4dadb577c5f4dc07107ec04389d41444f6e517d980"),
+    "ltx25-dist-q50": C("ltx-2.5-22b-distilled-transformer-Q5_0.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-transformer-Q5_0.gguf", 15976604032, "9c948eddbce1d9e64f10e528302fa61640f2340a43a34d49936aa2f293af33c6"),
+    "ltx25-dist-q51": C("ltx-2.5-22b-distilled-transformer-Q5_1.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-transformer-Q5_1.gguf", 16260186496, "aca65f076ea367babf29daf56af3f7ba8718c357ff05ac505092cb011c83f71e"),
+    "ltx25-dist-q5ks": C("ltx-2.5-22b-distilled-transformer-Q5_K_S.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-transformer-Q5_K_S.gguf", 15892717952, "c2aec0123378273d0c4f59381e88b16614c0ae67b90cc7d50ba96dba2d6da0fb"),
+    "ltx25-dist-q5km": C("ltx-2.5-22b-distilled-Q5_K_M.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-Q5_K_M.gguf", 15631524224, "8bb54cb7f825ac6d6ecfd7d28dad29f21f986330558de7dc90e3c3b507ba6f60"),
+    "ltx25-dist-udq5kxl": C("ltx-2.5-22b-distilled-UD-Q5_K_XL.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-UD-Q5_K_XL.gguf", 16000033152, "22a7f17cea349662b379c66380afa5ae4b81fadca63b7326c78f27b7185f3be2"),
+    "ltx25-dist-q6k": C("ltx-2.5-22b-distilled-Q6_K.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-Q6_K.gguf", 17806270848, "1b63873680c2072bd648672f52337f9ff7f915f1d2de2baa7f265616315f31bd"),
+    "ltx25-dist-q80": C("ltx-2.5-22b-distilled-Q8_0.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-Q8_0.gguf", 22779666816, "110f262ab19e1580613fd6d0cc9a58b91ddfd79b5dc603d137f4ba3b62a874ba"),
+    "ltx25-dist-bf16": C("ltx-2.5-22b-distilled-BF16.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/distilled/ltx-2.5-22b-distilled-BF16.gguf", 42031522176, "4f339f8936ab5dabe6a7f65d6dc6e46bbe80e1aa4923788206d39dd8c2200cd4"),
+    "ltx25-dev-q2k": C("ltx-2.5-22b-dev-Q2_K.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/ltx-2.5-22b-dev-Q2_K.gguf", 8459002240, "bd6f9e8f15bb2bf55706a95a9a428a0e302bab4cef852c549ccf96ddd6e7438a"),
+    "ltx25-dev-udq2kxl": C("ltx-2.5-22b-dev-UD-Q2_K_XL.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/ltx-2.5-22b-dev-UD-Q2_K_XL.gguf", 9500270976, "cbbe8771af4c98e64554128a78f0b568470f74c13324eb15ae7b5ee44d7b5df2"),
+    "ltx25-dev-q3ks": C("ltx-2.5-22b-dev-transformer-Q3_K_S.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/dev/ltx-2.5-22b-dev-transformer-Q3_K_S.gguf", 12649891200, "643314b248eb6abee0909927dc9c32438d60191c1f76b997c4fe0d645c673876"),
+    "ltx25-dev-q3km": C("ltx-2.5-22b-dev-Q3_K_M.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/ltx-2.5-22b-dev-Q3_K_M.gguf", 11298283904, "59cd66c77a4006d80a20deb791af4dc896f389b6af430eb16b200e58e0511a2c"),
+    "ltx25-dev-udq3kxl": C("ltx-2.5-22b-dev-UD-Q3_K_XL.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/ltx-2.5-22b-dev-UD-Q3_K_XL.gguf", 12000207232, "3eeda1ee43fb4520b90431e44798d45dd1c593b300499a529961619d794b9370"),
+    "ltx25-dev-q40": C("ltx-2.5-22b-dev-transformer-Q4_0.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/dev/ltx-2.5-22b-dev-transformer-Q4_0.gguf", 15241666944, "74c0558b982d8839ec03479f3422bac4560ea400f82131897d3a4332f1ad52d1"),
+    "ltx25-dev-q41": C("ltx-2.5-22b-dev-transformer-Q4_1.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/dev/ltx-2.5-22b-dev-transformer-Q4_1.gguf", 15525249408, "fb07b448430f73d66f9364cb69c58eafa406528f41a0ab1fe2e2b8f2ba3bcc79"),
+    "ltx25-dev-q4ks": C("ltx-2.5-22b-dev-transformer-Q4_K_S.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/dev/ltx-2.5-22b-dev-transformer-Q4_K_S.gguf", 15327650176, "c13d6a0a53dda5f854b8c3fdf0d4fccaaa58382ca2419b48e7cc15f569cfb6cc"),
+    "ltx25-dev-q4km": C("ltx-2.5-22b-dev-Q4_K_M.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/ltx-2.5-22b-dev-Q4_K_M.gguf", 13584703872, "29eee663a51f49981ecdcc40a4191b0a37b69d24544e863eedc05f7f2bca3f74"),
+    "ltx25-dev-udq4kxl": C("ltx-2.5-22b-dev-UD-Q4_K_XL.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/ltx-2.5-22b-dev-UD-Q4_K_XL.gguf", 14000234880, "3a21f3e8172ac01096e915030139ecbbd1aacc762e232cdb0cd4346c0f7cd9ab"),
+    "ltx25-dev-q50": C("ltx-2.5-22b-dev-transformer-Q5_0.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/dev/ltx-2.5-22b-dev-transformer-Q5_0.gguf", 15976604032, "872b51046c77064c28bd89ed886f986d91c1aaff8d328a37e0a70f5bffac3c36"),
+    "ltx25-dev-q51": C("ltx-2.5-22b-dev-transformer-Q5_1.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/dev/ltx-2.5-22b-dev-transformer-Q5_1.gguf", 16260186496, "1ee99faac66f1e64de1d3ae78a14b44c99d66be48c1b2e07a7b5525c57a36f6c"),
+    "ltx25-dev-q5ks": C("ltx-2.5-22b-dev-transformer-Q5_K_S.gguf", HF + "vantagewithai/LTX-2.5-GGUF/resolve/main/dev/ltx-2.5-22b-dev-transformer-Q5_K_S.gguf", 15892717952, "0cd40d8c44eec645a9db4edc082ba6b2606196fa3cf3969857330f3fa0659fd8"),
+    "ltx25-dev-q5km": C("ltx-2.5-22b-dev-Q5_K_M.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/ltx-2.5-22b-dev-Q5_K_M.gguf", 15631524224, "6231bab954b150d781201c53be154bf0ed1dc6327cd551b8ed38ad8ceb162300"),
+    "ltx25-dev-udq5kxl": C("ltx-2.5-22b-dev-UD-Q5_K_XL.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/ltx-2.5-22b-dev-UD-Q5_K_XL.gguf", 16000033152, "3fcf60d447338538023a5b78562ae5840cd1b85ab7afd089f3d1b7ff5c65c8b3"),
+    "ltx25-dev-q6k": C("ltx-2.5-22b-dev-Q6_K.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/ltx-2.5-22b-dev-Q6_K.gguf", 17806270848, "f057f8b70a079feda0a90ffded94e7756bfd2687013dd28f42864004d5d404bb"),
+    "ltx25-dev-q80": C("ltx-2.5-22b-dev-Q8_0.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/ltx-2.5-22b-dev-Q8_0.gguf", 22779666816, "1c07025aabed0f3ee994dcfd5ffce9898b3434669207e2af1a2f6e417bb5659e"),
+    "ltx25-dev-bf16": C("ltx-2.5-22b-dev-BF16.gguf", HF + "unsloth/LTX-2.5-GGUF/resolve/main/ltx-2.5-22b-dev-BF16.gguf", 42031522176, "29a174b9b6534ffddc7f9580ebf15ef543edbdb29b7e9bba7054ae19e95f72f9"),
+    "ltx25-video-vae": C("ltx-2.5-video-vae-conv-bf16.safetensors", HF + "unsloth/LTX-2.5-GGUF/resolve/main/vae/ltx-2.5-video-vae-conv-bf16.safetensors", 1452269922, "685b06ee3d9b2039647698fc4ea33175112462fc374e2777312c907897dfce8d"),
+    "ltx25-audio-vae": C("ltx-2.5-audio-vae-bf16.safetensors", HF + "unsloth/LTX-2.5-GGUF/resolve/main/vae/ltx-2.5-audio-vae-bf16.safetensors", 364866540, "c52733d37f6a7fb7949c3dc0fb468c6cb2169e4d836983a73babb9f0d54837a5"),
+    "ltx25-gemma4-bf16": C("gemma4-12b-with-proj-ltx-2.5-bf16.safetensors", HF + "unsloth/LTX-2.5-GGUF/resolve/main/text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors", 26263858182, "ef7243612fdae7a75cb4d5cee9433e81380675fb6c213bd98ae74a9cd16561d1"),
+    # HunyuanVideo 1.5 (8.3B), 480p text-to-video and image-to-video
+    "hy15-vae": C("hunyuanvideo15_vae_fp16.safetensors", HF + "Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/vae/hunyuanvideo15_vae_fp16.safetensors", 2521292758, "e7c3091949c27e2d55ae6d5df917b99dadfebbf308e5a50d0ade0d16c90297ae"),
+    "hy15-byt5": C("byt5_small_glyphxl_fp16.safetensors", HF + "Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/text_encoders/byt5_small_glyphxl_fp16.safetensors", 438643184, "516910bb4c9b225370290e40585d1b0e6c8cd3583690f7eec2f7fb593990fb48"),
+    "hy15-t2v-lightx2v": C("hunyuanvideo1.5_t2v_480p_lightx2v_4step_lora_rank_32_bf16.safetensors", HF + "Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/loras/hunyuanvideo1.5_t2v_480p_lightx2v_4step_lora_rank_32_bf16.safetensors", 341065682, "8fef6f9b9f2f6aa5259166e78b10a022485391dababc6a8c68585fddd31d5d62"),
+    "hy15-t2v-q4ks": C("hunyuanvideo1.5_480p_t2v-Q4_K_S.gguf", HF + "jayn7/HunyuanVideo-1.5_T2V_480p-GGUF/resolve/main/480p/hunyuanvideo1.5_480p_t2v-Q4_K_S.gguf", 4920538336, "30555ea05467b50906670024a5674cf2e5678d21c91aeba8b9c215d3761549f2"),
+    "hy15-t2v-q4km": C("hunyuanvideo1.5_480p_t2v-Q4_K_M.gguf", HF + "jayn7/HunyuanVideo-1.5_T2V_480p-GGUF/resolve/main/480p/hunyuanvideo1.5_480p_t2v-Q4_K_M.gguf", 5090407648, "3b6c3a2703b07e14538993cadca08a5364822f93a303665204c055ffe254aea8"),
+    "hy15-t2v-q5ks": C("hunyuanvideo1.5_480p_t2v-Q5_K_S.gguf", HF + "jayn7/HunyuanVideo-1.5_T2V_480p-GGUF/resolve/main/480p/hunyuanvideo1.5_480p_t2v-Q5_K_S.gguf", 5940802784, "8f3f758961ea714a5e64debbc0ee341d1d55c30e4626657693a91c6902916af6"),
+    "hy15-t2v-q5km": C("hunyuanvideo1.5_480p_t2v-Q5_K_M.gguf", HF + "jayn7/HunyuanVideo-1.5_T2V_480p-GGUF/resolve/main/480p/hunyuanvideo1.5_480p_t2v-Q5_K_M.gguf", 6121288928, "3288b8dfa79b42a7075840dc0c6b725075a6bb2b2209d91993b95ce01742ee28"),
+    "hy15-t2v-q6k": C("hunyuanvideo1.5_480p_t2v-Q6_K.gguf", HF + "jayn7/HunyuanVideo-1.5_T2V_480p-GGUF/resolve/main/480p/hunyuanvideo1.5_480p_t2v-Q6_K.gguf", 7024833760, "b08581d376dd746ae524efff44621308f1b1773660d6b6577726adad0dc0e5c2"),
+    "hy15-t2v-q80": C("hunyuanvideo1.5_480p_t2v-Q8_0.gguf", HF + "jayn7/HunyuanVideo-1.5_T2V_480p-GGUF/resolve/main/480p/hunyuanvideo1.5_480p_t2v-Q8_0.gguf", 8995313888, "0a9df7a388858b3095aee1cd6afa30717f64390fd73aa8afa3be6864c3834fb1"),
+    "hy15-i2v-q4ks": C("hunyuanvideo1.5_480p_i2v-Q4_K_S.gguf", HF + "jayn7/HunyuanVideo-1.5_I2V_480p-GGUF/resolve/main/480p/hunyuanvideo1.5_480p_i2v-Q4_K_S.gguf", 4920538336, "9343b8bda742459229072cba5250bd231f979d31545f47926aee8ad7a1b27e4e"),
+    "hy15-i2v-q4km": C("hunyuanvideo1.5_480p_i2v-Q4_K_M.gguf", HF + "jayn7/HunyuanVideo-1.5_I2V_480p-GGUF/resolve/main/480p/hunyuanvideo1.5_480p_i2v-Q4_K_M.gguf", 5090407648, "38bcb1e0aaaa83697a85874ab39a1b0b90a5bd33bb3839f7bda0a0f210520b18"),
+    "hy15-i2v-q5ks": C("hunyuanvideo1.5_480p_i2v-Q5_K_S.gguf", HF + "jayn7/HunyuanVideo-1.5_I2V_480p-GGUF/resolve/main/480p/hunyuanvideo1.5_480p_i2v-Q5_K_S.gguf", 5940802784, "388936633415d4b2d3c85fdc49e01af0c825875c750877c6f68d483e8208685e"),
+    "hy15-i2v-q5km": C("hunyuanvideo1.5_480p_i2v-Q5_K_M.gguf", HF + "jayn7/HunyuanVideo-1.5_I2V_480p-GGUF/resolve/main/480p/hunyuanvideo1.5_480p_i2v-Q5_K_M.gguf", 6121288928, "026ef4adc155f97f570c367bbd649eed173d26cbd4844af4a71a5cd4c1b43325"),
+    "hy15-i2v-q6k": C("hunyuanvideo1.5_480p_i2v-Q6_K.gguf", HF + "jayn7/HunyuanVideo-1.5_I2V_480p-GGUF/resolve/main/480p/hunyuanvideo1.5_480p_i2v-Q6_K.gguf", 7024833760, "6544934a6eb5518fac30ca2f8e7cfb07c935d7d1579160a210c7adc0e39efb45"),
+    "hy15-i2v-q80": C("hunyuanvideo1.5_480p_i2v-Q8_0.gguf", HF + "jayn7/HunyuanVideo-1.5_I2V_480p-GGUF/resolve/main/480p/hunyuanvideo1.5_480p_i2v-Q8_0.gguf", 8995313888, "67b66d7e6346ca00ec74e509c6a5c7b6e5067a2c589e7b1347d4f4a40fe86906"),
+    # LingBot-Video Dense 1.3B (Wan2.1's VAE, Qwen3-VL 4B reads the prompt)
+    "lingbot-1.3b-q4ks": C("LingBot-Video-Dense-1.3B-Q4_K_S.gguf", HF + "off-grid-ai/LingBot-Video-Dense-1.3B-GGUF/resolve/main/LingBot-Video-Dense-1.3B-Q4_K_S.gguf", 778380448, "6f0a19c9c3872fccc6e58fe2587c4674e9e018b231c79850729ae9ceb05cdeeb"),
+    "lingbot-1.3b-q80": C("LingBot-Video-Dense-1.3B-Q8_0.gguf", HF + "off-grid-ai/LingBot-Video-Dense-1.3B-GGUF/resolve/main/LingBot-Video-Dense-1.3B-Q8_0.gguf", 1451852448, "05036765fb09e68094387b87ba896be96f0cf6e04b646f44197706eb4d01794b"),
+    "qwen3vl-4b-q4km": C("Qwen3VL-4B-Instruct-Q4_K_M.gguf", HF + "Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf", 2497281664, "66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a"),
+    # MiniMax-H3 (video WITH sound; the engine author's own GGUFs)
+    "mmh3-fl2va-pruned-q4km": C("minimax_h3_fl2va_pruned-Q4_K_M.gguf", HF + "leejet/MiniMax-H3-GGUF/resolve/main/minimax_h3_fl2va_pruned-Q4_K_M.gguf", 11420663904, "dd948e08ad0ba3c71bd42f368e283dd82e790f5122a63b276e22a3e0283d0c10"),
+    "mmh3-fl2va-q4km": C("minimax_h3_fl2va-Q4_K_M.gguf", HF + "leejet/MiniMax-H3-GGUF/resolve/main/minimax_h3_fl2va-Q4_K_M.gguf", 18779848448, "a25ee3184dd56e7fc5c8db1508d2e48a7e3c92919b516935c6059e4228e16107"),
+    "mmh3-ref2va-pruned-q2km": C("minimax_h3_ref2va_pruned-Q2_K_M.gguf", HF + "leejet/MiniMax-H3-GGUF/resolve/main/minimax_h3_ref2va_pruned-Q2_K_M.gguf", 6724190304, "792651930a5d1a2f4b4f55d9e3c7222d2c12d8a300272bbf0fec6b13fa695d6e"),
+    "mmh3-ref2va-pruned-q4km": C("minimax_h3_ref2va_pruned-Q4_K_M.gguf", HF + "leejet/MiniMax-H3-GGUF/resolve/main/minimax_h3_ref2va_pruned-Q4_K_M.gguf", 11420663904, "9ca1aef9f4609a56c2c751484013e1b20fe352f892122e5ab0a428fb95a7956e"),
+    "mmh3-ref2va-q4km": C("minimax_h3_ref2va-Q4_K_M.gguf", HF + "leejet/MiniMax-H3-GGUF/resolve/main/minimax_h3_ref2va-Q4_K_M.gguf", 18779848448, "fdaecd3e73cf70a866184e49958c7f17055c5294252921ceac7dc459ce6be11e"),
+    "mmh3-qwen3vl-32b-q2km": C("qwen3vl_32b_minimax_h3-Q2_K_M.gguf", HF + "leejet/MiniMax-H3-GGUF/resolve/main/qwen3vl_32b_minimax_h3-Q2_K_M.gguf", 13102161024, "a8ccadccd57ef34c838ffb8a7da8368bb554721b2760274a1d3b0df63960b997"),
+    "mmh3-qwen3vl-32b-q4km": C("qwen3vl_32b_minimax_h3-Q4_K_M.gguf", HF + "leejet/MiniMax-H3-GGUF/resolve/main/qwen3vl_32b_minimax_h3-Q4_K_M.gguf", 18218065024, "11e6efe70a57ce7f4838c47bdbd1a1c4b8ce10e2b7747f1b065990b70f4b05fc"),
+    "mmh3-video-vae": C("minimax_h3_video_vae_fp16.safetensors", HF + "Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_fp16.safetensors", 5207808496, "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522"),
+    "mmh3-audio-vae": C("minimax_h3_audio_vae_fp32.safetensors", HF + "Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors", 605254808, "8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48"),
     "gemma3-12b-q4km": C("gemma-3-12b-it-Q4_K_M.gguf", HF + "unsloth/gemma-3-12b-it-GGUF/resolve/main/gemma-3-12b-it-Q4_K_M.gguf", 7300778336, "15b8fd9d8672cd4240c178c217ca781409291f34e353d2e913b29c7602ceb3ff"),
+}
+
+# Files the engine MAKES from a downloaded one (genesi-ai-image's D()).
+# LTX-2.5 reads only its own Gemma 4 with the projection bundled in -- stock
+# Gemma 4 does not work -- and the only copy anyone can download without a
+# Hugging Face account is the 26 GB bf16 one. Converted once to Q4_K (9.1 GB,
+# measured on engine 1204; 8 minutes on a 6-core CPU in 15 GB of RAM --
+# the conversion streams), shared by every LTX-2.5 variant, and the bf16
+# file is deleted after.
+VIDEO_DERIVED = {
+    "ltx25-gemma4-q4k": img.D("gemma4-12b-with-proj-ltx-2.5-Q4_K.gguf", "ltx25-gemma4-bf16", "q4_K", 0.35),
 }
 
 # sd-cli flag for each role a video file plays (the image roles stay as they are).
@@ -288,14 +371,174 @@ VIDEO_MODELS = [
         "turbo": {},
         "identity": 1, "face": "start", "min_ram_gb": 32, "recommended": False,
     },
+    {
+        "id": "ltx25", "name": "LTX-2.5 (with sound)", "family": "ltx2",
+        "summary": {"en": "The newest LTX: video WITH its own sound from text or a picture, sharper and steadier than 2.3. Distilled to 8 steps. Every quantization, from Q2 to BF16. 22B — needs 32 GB of RAM. Experimental.",
+                    "pt": "O LTX mais novo: vídeo COM o próprio som a partir de texto ou imagem, mais nítido e estável que o 2.3. Destilado em 8 passos. Todas as quantizações, do Q2 ao BF16. 22B — precisa de 32 GB de RAM. Experimental."},
+        "license": "LTX-2 Community License", "caps": ["t2v", "i2v", "flf2v"],
+        "tags": ["audio", "heavy", "experimental"],
+        "parts": {"vae": "ltx25-video-vae", "audio_vae": "ltx25-audio-vae", "llm": "ltx25-gemma4-q4k"},
+        "variants": [{"id": "q2k", "label": "Q2_K", "parts": {"diffusion": "ltx25-dist-q2k"}},
+                     {"id": "udq2kxl", "label": "UD-Q2_K_XL", "parts": {"diffusion": "ltx25-dist-udq2kxl"}},
+                     {"id": "q3ks", "label": "Q3_K_S", "parts": {"diffusion": "ltx25-dist-q3ks"}},
+                     {"id": "q3km", "label": "Q3_K_M", "parts": {"diffusion": "ltx25-dist-q3km"}},
+                     {"id": "udq3kxl", "label": "UD-Q3_K_XL", "parts": {"diffusion": "ltx25-dist-udq3kxl"}},
+                     {"id": "q40", "label": "Q4_0", "parts": {"diffusion": "ltx25-dist-q40"}},
+                     {"id": "q41", "label": "Q4_1", "parts": {"diffusion": "ltx25-dist-q41"}},
+                     {"id": "q4ks", "label": "Q4_K_S", "parts": {"diffusion": "ltx25-dist-q4ks"}},
+                     {"id": "q4km", "label": "Q4_K_M", "parts": {"diffusion": "ltx25-dist-q4km"}},
+                     {"id": "udq4kxl", "label": "UD-Q4_K_XL", "parts": {"diffusion": "ltx25-dist-udq4kxl"}},
+                     {"id": "q50", "label": "Q5_0", "parts": {"diffusion": "ltx25-dist-q50"}},
+                     {"id": "q51", "label": "Q5_1", "parts": {"diffusion": "ltx25-dist-q51"}},
+                     {"id": "q5ks", "label": "Q5_K_S", "parts": {"diffusion": "ltx25-dist-q5ks"}},
+                     {"id": "q5km", "label": "Q5_K_M", "parts": {"diffusion": "ltx25-dist-q5km"}},
+                     {"id": "udq5kxl", "label": "UD-Q5_K_XL", "parts": {"diffusion": "ltx25-dist-udq5kxl"}},
+                     {"id": "q6k", "label": "Q6_K", "parts": {"diffusion": "ltx25-dist-q6k"}},
+                     {"id": "q80", "label": "Q8_0", "parts": {"diffusion": "ltx25-dist-q80"}},
+                     {"id": "bf16", "label": "BF16", "parts": {"diffusion": "ltx25-dist-bf16"}},],
+        "defaults": {"steps": 8, "cfg": 1.0, "sampler": "euler", "sigmas": LTX_DISTILLED_SIGMAS,
+                     "negative": "worst quality, low quality, blurry, distorted, artifacts"},
+        "video": {"fps": 24, "frame_step": 8, "align": 32, "max_seconds": 5,
+                  "default_seconds": 3, "sizes": ["480p", "720p"], "audio": True},
+        "turbo": {},
+        "identity": 1, "face": "start", "min_ram_gb": 32, "min_engine": 1204, "recommended": False,
+    },
+    {
+        "id": "ltx25-dev", "name": "LTX-2.5 dev (with sound)", "family": "ltx2",
+        "summary": {"en": "LTX-2.5's full model: slower than the distilled one (20 steps), but follows the prompt more closely and takes a negative prompt. Every quantization, from Q2 to BF16. 22B — needs 32 GB of RAM. Experimental.",
+                    "pt": "O modelo completo do LTX-2.5: mais lento que o destilado (20 passos), mas segue o texto mais de perto e aceita prompt negativo. Todas as quantizações, do Q2 ao BF16. 22B — precisa de 32 GB de RAM. Experimental."},
+        "license": "LTX-2 Community License", "caps": ["t2v", "i2v", "flf2v"],
+        "tags": ["audio", "heavy", "experimental"],
+        "parts": {"vae": "ltx25-video-vae", "audio_vae": "ltx25-audio-vae", "llm": "ltx25-gemma4-q4k"},
+        "variants": [{"id": "q2k", "label": "Q2_K", "parts": {"diffusion": "ltx25-dev-q2k"}},
+                     {"id": "udq2kxl", "label": "UD-Q2_K_XL", "parts": {"diffusion": "ltx25-dev-udq2kxl"}},
+                     {"id": "q3ks", "label": "Q3_K_S", "parts": {"diffusion": "ltx25-dev-q3ks"}},
+                     {"id": "q3km", "label": "Q3_K_M", "parts": {"diffusion": "ltx25-dev-q3km"}},
+                     {"id": "udq3kxl", "label": "UD-Q3_K_XL", "parts": {"diffusion": "ltx25-dev-udq3kxl"}},
+                     {"id": "q40", "label": "Q4_0", "parts": {"diffusion": "ltx25-dev-q40"}},
+                     {"id": "q41", "label": "Q4_1", "parts": {"diffusion": "ltx25-dev-q41"}},
+                     {"id": "q4ks", "label": "Q4_K_S", "parts": {"diffusion": "ltx25-dev-q4ks"}},
+                     {"id": "q4km", "label": "Q4_K_M", "parts": {"diffusion": "ltx25-dev-q4km"}},
+                     {"id": "udq4kxl", "label": "UD-Q4_K_XL", "parts": {"diffusion": "ltx25-dev-udq4kxl"}},
+                     {"id": "q50", "label": "Q5_0", "parts": {"diffusion": "ltx25-dev-q50"}},
+                     {"id": "q51", "label": "Q5_1", "parts": {"diffusion": "ltx25-dev-q51"}},
+                     {"id": "q5ks", "label": "Q5_K_S", "parts": {"diffusion": "ltx25-dev-q5ks"}},
+                     {"id": "q5km", "label": "Q5_K_M", "parts": {"diffusion": "ltx25-dev-q5km"}},
+                     {"id": "udq5kxl", "label": "UD-Q5_K_XL", "parts": {"diffusion": "ltx25-dev-udq5kxl"}},
+                     {"id": "q6k", "label": "Q6_K", "parts": {"diffusion": "ltx25-dev-q6k"}},
+                     {"id": "q80", "label": "Q8_0", "parts": {"diffusion": "ltx25-dev-q80"}},
+                     {"id": "bf16", "label": "BF16", "parts": {"diffusion": "ltx25-dev-bf16"}},],
+        "defaults": {"steps": 20, "cfg": 3.0, "sampler": "euler",
+                     "negative": "worst quality, low quality, blurry, distorted, artifacts"},
+        "video": {"fps": 24, "frame_step": 8, "align": 32, "max_seconds": 5,
+                  "default_seconds": 3, "sizes": ["480p", "720p"], "audio": True},
+        "turbo": {},
+        "identity": 1, "face": "start", "min_ram_gb": 32, "min_engine": 1204, "recommended": False,
+    },
+    {
+        "id": "hy15-t2v", "name": "HunyuanVideo 1.5", "family": "hunyuan15",
+        "summary": {"en": "Tencent's 8.3B text-to-video: strong motion and prompt following at 480p, lighter than the 14B models. Turbo: 4 steps.",
+                    "pt": "O texto-pra-vídeo 8.3B da Tencent: movimento forte e fiel ao texto em 480p, mais leve que os modelos 14B. Turbo: 4 passos."},
+        "license": "Tencent Hunyuan Community License", "caps": ["t2v"], "tags": ["cinematic"],
+        "parts": {"vae": "hy15-vae", "llm": "qwen25vl-7b-q4km", "t5xxl": "hy15-byt5"},
+        "variants": [{"id": "q4ks", "label": "Q4_K_S", "parts": {"diffusion": "hy15-t2v-q4ks"}},
+                     {"id": "q4km", "label": "Q4_K_M", "parts": {"diffusion": "hy15-t2v-q4km"}},
+                     {"id": "q5ks", "label": "Q5_K_S", "parts": {"diffusion": "hy15-t2v-q5ks"}},
+                     {"id": "q5km", "label": "Q5_K_M", "parts": {"diffusion": "hy15-t2v-q5km"}},
+                     {"id": "q6k", "label": "Q6_K", "parts": {"diffusion": "hy15-t2v-q6k"}},
+                     {"id": "q80", "label": "Q8_0", "parts": {"diffusion": "hy15-t2v-q80"}}],
+        "defaults": {"steps": 20, "cfg": 6.0, "sampler": "euler", "flow_shift": 5.0,
+                     "negative": "low quality, blurry, distorted, static, watermark, subtitles"},
+        "video": {"fps": 24, "frame_step": 4, "align": 16, "max_seconds": 5,
+                  "default_seconds": 3, "sizes": ["480p"]},
+        "turbo": {"lora": "hy15-t2v-lightx2v", "steps": 4, "cfg": 1.0},
+        "identity": 0, "face": "", "min_ram_gb": 24, "recommended": False,
+    },
+    {
+        "id": "hy15-i2v", "name": "HunyuanVideo 1.5 I2V", "family": "hunyuan15",
+        "summary": {"en": "Tencent's 8.3B model that animates a picture at 480p, keeping its look. Lighter than the 14B models.",
+                    "pt": "O modelo 8.3B da Tencent que anima uma imagem em 480p, mantendo a aparência. Mais leve que os modelos 14B."},
+        "license": "Tencent Hunyuan Community License", "caps": ["i2v"], "tags": ["faces"],
+        "parts": {"vae": "hy15-vae", "llm": "qwen25vl-7b-q4km", "t5xxl": "hy15-byt5"},
+        "variants": [{"id": "q4ks", "label": "Q4_K_S", "parts": {"diffusion": "hy15-i2v-q4ks"}},
+                     {"id": "q4km", "label": "Q4_K_M", "parts": {"diffusion": "hy15-i2v-q4km"}},
+                     {"id": "q5ks", "label": "Q5_K_S", "parts": {"diffusion": "hy15-i2v-q5ks"}},
+                     {"id": "q5km", "label": "Q5_K_M", "parts": {"diffusion": "hy15-i2v-q5km"}},
+                     {"id": "q6k", "label": "Q6_K", "parts": {"diffusion": "hy15-i2v-q6k"}},
+                     {"id": "q80", "label": "Q8_0", "parts": {"diffusion": "hy15-i2v-q80"}}],
+        "defaults": {"steps": 20, "cfg": 6.0, "sampler": "euler", "flow_shift": 5.0,
+                     "negative": "low quality, blurry, distorted, static, watermark, subtitles"},
+        "video": {"fps": 24, "frame_step": 4, "align": 16, "max_seconds": 5,
+                  "default_seconds": 3, "sizes": ["480p"]},
+        "turbo": {},
+        "identity": 2, "face": "start", "min_ram_gb": 24, "recommended": False,
+    },
+    {
+        "id": "lingbot-1.3b", "name": "LingBot-Video 1.3B", "family": "lingbot",
+        "summary": {"en": "A light 1.3B model from Ant Group: text or a picture to video at 480p, on almost any GPU. Experimental.",
+                    "pt": "Um modelo leve de 1.3B do Ant Group: texto ou imagem pra vídeo em 480p, em quase qualquer GPU. Experimental."},
+        "license": "Apache-2.0", "caps": ["t2v", "i2v"], "tags": ["light", "experimental"],
+        "parts": {"vae": "wan21-vae", "llm": "qwen3vl-4b-q4km", "tae": "taew21"},
+        "variants": [{"id": "q4ks", "label": "Q4_K_S", "parts": {"diffusion": "lingbot-1.3b-q4ks"}},
+                     {"id": "q80", "label": "Q8_0", "parts": {"diffusion": "lingbot-1.3b-q80"}}],
+        "defaults": {"steps": 20, "cfg": 3.0, "sampler": "euler", "scheduler": "discrete",
+                     "negative": "low quality, worst quality, blurry, flickering, jittery, warping, watermark, subtitles"},
+        "video": {"fps": 16, "frame_step": 4, "align": 16, "max_seconds": 5,
+                  "default_seconds": 3, "sizes": ["480p"]},
+        "turbo": {},
+        "identity": 1, "face": "start", "min_engine": 1204, "recommended": False,
+    },
+    {
+        "id": "mmh3-fl2va", "name": "MiniMax-H3 (with sound)", "family": "minimax-h3",
+        "summary": {"en": "Video WITH sound — music, voices, effects — from text, a first frame, or first and last frames. Read by a 32B encoder: needs 48 GB of RAM. Experimental.",
+                    "pt": "Vídeo COM som — música, vozes, efeitos — a partir de texto, do primeiro quadro, ou do primeiro e último. Lido por um codificador 32B: precisa de 48 GB de RAM. Experimental."},
+        "license": "MiniMax Model License", "caps": ["t2v", "i2v", "flf2v"],
+        "tags": ["audio", "heavy", "experimental"],
+        "parts": {"vae": "mmh3-video-vae", "audio_vae": "mmh3-audio-vae"},
+        "variants": [{"id": "pruned", "label": "Pruned Q4_K_M + encoder Q2_K",
+                      "parts": {"diffusion": "mmh3-fl2va-pruned-q4km", "llm": "mmh3-qwen3vl-32b-q2km"}},
+                     {"id": "pruned-hq", "label": "Pruned Q4_K_M + encoder Q4_K_M",
+                      "parts": {"diffusion": "mmh3-fl2va-pruned-q4km", "llm": "mmh3-qwen3vl-32b-q4km"}},
+                     {"id": "full", "label": "Full Q4_K_M + encoder Q4_K_M",
+                      "parts": {"diffusion": "mmh3-fl2va-q4km", "llm": "mmh3-qwen3vl-32b-q4km"}}],
+        "defaults": {"steps": 20, "cfg": 1.0, "sampler": "euler", "scheduler": "discrete"},
+        "video": {"fps": 24, "frame_step": 17, "frame_offset": 5, "align": 32, "max_seconds": 5,
+                  "default_seconds": 3, "sizes": ["480p", "720p"], "audio": True,
+                  "extra": ["--rng", "cpu"]},
+        "turbo": {},
+        "identity": 1, "face": "start", "min_ram_gb": 48, "min_engine": 1204, "recommended": False,
+    },
+    {
+        "id": "mmh3-ref2va", "name": "MiniMax-H3 Ref2VA (with sound)", "family": "minimax-h3",
+        "summary": {"en": "Puts the person or thing in your picture into a brand-new scene, with sound. Say \"<Picture 1>\" in the prompt for it. Needs 48 GB of RAM. Experimental.",
+                    "pt": "Coloca a pessoa ou coisa da sua imagem numa cena totalmente nova, com som. Escreva \"<Picture 1>\" no texto pra se referir a ela. Precisa de 48 GB de RAM. Experimental."},
+        "license": "MiniMax Model License", "caps": ["r2v"],
+        "tags": ["audio", "faces", "heavy", "experimental"],
+        "parts": {"vae": "mmh3-video-vae", "audio_vae": "mmh3-audio-vae"},
+        "variants": [{"id": "pruned-q2", "label": "Pruned Q2_K + encoder Q2_K",
+                      "parts": {"diffusion": "mmh3-ref2va-pruned-q2km", "llm": "mmh3-qwen3vl-32b-q2km"}},
+                     {"id": "pruned", "label": "Pruned Q4_K_M + encoder Q2_K",
+                      "parts": {"diffusion": "mmh3-ref2va-pruned-q4km", "llm": "mmh3-qwen3vl-32b-q2km"}},
+                     {"id": "full", "label": "Full Q4_K_M + encoder Q4_K_M",
+                      "parts": {"diffusion": "mmh3-ref2va-q4km", "llm": "mmh3-qwen3vl-32b-q4km"}}],
+        "defaults": {"steps": 20, "cfg": 1.0, "sampler": "euler", "scheduler": "discrete"},
+        "video": {"fps": 24, "frame_step": 17, "frame_offset": 5, "align": 32, "max_seconds": 5,
+                  "default_seconds": 3, "sizes": ["480p", "720p"], "audio": True,
+                  "extra": ["--rng", "cpu"], "ref_flag": "-r"},
+        "turbo": {},
+        "identity": 3, "face": "subject", "min_ram_gb": 48, "min_engine": 1204, "recommended": False,
+    },
 ]
 
 # Which user LoRAs each family takes (genesi-ai-image reads the base of an
 # imported LoRA; Wan's three widths do not take each other's). Wan2.2 A14B is
-# built on Wan2.1 14B and takes its LoRAs. LTX-2 LoRAs are not recognized yet.
+# built on Wan2.1 14B and takes its LoRAs. LTX-2.3 and LTX-2.5 share one
+# 22B layout and width, so an LTX-2 LoRA is offered to both (one trained on
+# the other version may want a different strength).
 VIDEO_LORA_FAMILIES = {
     "wan-5b": ["wan-5b"], "wan-1.3b": ["wan-1.3b"], "wan-14b": ["wan-14b"],
-    "wan22-a14b": ["wan-14b"], "ltx2": [],
+    "wan22-a14b": ["wan-14b"], "ltx2": ["ltx2"],
+    "hunyuan15": [], "lingbot": [], "minimax-h3": [],
 }
 
 
@@ -307,7 +550,7 @@ def _install_catalog():
     Idempotent, and it never overwrites an entry that is already there: main()
     runs it on every call, and a second pass that put the real URLs back over
     a test's stand-ins once sent the suite downloading 12 GB from the Hub."""
-    for cid, c in VIDEO_COMPONENTS.items():
+    for cid, c in list(VIDEO_COMPONENTS.items()) + list(VIDEO_DERIVED.items()):
         img.COMPONENTS.setdefault(cid, c)
     for role, flag in VIDEO_PART_FLAGS.items():
         img.PART_FLAGS.setdefault(role, flag)
@@ -398,6 +641,7 @@ def video_state(m, vram_mb=None):
         "modes": [c for c in MODES if c in m["caps"]] + (["extend"] if "i2v" in m["caps"] else []),
         "fps": vid.get("fps", 16),
         "frame_step": vid.get("frame_step", 4),
+        "frame_offset": vid.get("frame_offset", 1),
         "max_seconds": vid.get("max_seconds", 5),
         "default_seconds": vid.get("default_seconds", 3),
         "sizes": vid.get("sizes", ["480p"]),
@@ -413,17 +657,19 @@ def video_state(m, vram_mb=None):
 # ── frames, sizes ────────────────────────────────────────────────────────────
 
 def frame_count(m, seconds=None, frames=None):
-    """Frames for a clip: N*step + 1, which is what the video VAEs take (Wan
-    packs 4 frames per latent, LTX 8), never past the model's longest clip."""
+    """Frames for a clip: N*step + offset, which is what the video VAEs take
+    (Wan packs 4 frames per latent, LTX 8, both +1; MiniMax-H3 17, +5),
+    never past the model's longest clip."""
     vid = m.get("video", {})
     fps = vid.get("fps", 16)
     step = vid.get("frame_step", 4)
-    longest = (int(vid.get("max_seconds", 5) * fps) // step) * step + 1
+    off = vid.get("frame_offset", 1)
+    longest = max(step + off, ((int(vid.get("max_seconds", 5) * fps) + 1 - off) // step) * step + off)
     if frames:
         n = int(frames)
     else:
         n = int(round(float(seconds if seconds else vid.get("default_seconds", 3)) * fps))
-    n = max(step + 1, ((max(1, n - 1) + step // 2) // step) * step + 1)
+    n = max(step + off, ((max(0, n - off) + step // 2) // step) * step + off)
     return min(n, longest)
 
 
@@ -686,7 +932,14 @@ def build_video_argv(engine, m, v, s, prompt, out_path, width, height, frames, s
         # is the TOTAL.
         argv += ["--high-noise-sampling-method", s["sampler"] or "euler",
                  "--high-noise-cfg-scale", str(s["cfg"])]
-    if mode in ("i2v", "flf2v", "extend", "r2v") and image:
+    # What a model's own reference recipe sets that no other model needs
+    # (MiniMax-H3 was trained against the CPU noise generator).
+    argv += list(vid.get("extra", []))
+    if mode == "r2v" and image and vid.get("ref_flag"):
+        # MiniMax-H3 Ref2VA takes its subject as a reference picture (-r),
+        # not as the first frame the way VACE does.
+        argv += [vid["ref_flag"], image]
+    elif mode in ("i2v", "flf2v", "extend", "r2v") and image:
         argv += ["-i", image]
     if mode == "flf2v" and end_image:
         argv += ["--end-img", end_image]
@@ -774,6 +1027,13 @@ def cmd_generate(args, out):
     can = list(m["caps"]) + (["extend"] if "i2v" in m["caps"] else [])
     if mode not in can:
         out.event("error", code="mode-unsupported", text="%s cannot do %s" % (m["name"], mode))
+        return 2
+    if img.engine_too_old(m):
+        # The engine ([genesi-image]) and this tool ([genesi]) update apart:
+        # say so before gigabytes are loaded into an engine that cannot run it.
+        out.event("error", code="engine-too-old",
+                  text="%s needs the image engine at build %d or newer; update it with "
+                       "sudo pacman -Syu" % (m["name"], img.engine_too_old(m)))
         return 2
     v = img.pick_variant(m, args.variant)
     if not v or not img.variant_ready(m, v):

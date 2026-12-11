@@ -173,7 +173,10 @@ for m in mod.VIDEO_MODELS:
           "%s is described in both languages" % m["id"])
     check(m["family"] in mod.VIDEO_LORA_FAMILIES, "%s's family has a LoRA rule" % m["id"])
     vid = m["video"]
-    check(vid["fps"] in (16, 24) and vid["frame_step"] in (4, 8) and vid["align"] in (16, 32)
+    # 4 (Wan, Hunyuan, LingBot) and 8 (LTX) frames per latent, +1; MiniMax-H3
+    # packs 17, +5.
+    check(vid["fps"] in (16, 24) and (vid["frame_step"], vid.get("frame_offset", 1)) in ((4, 1), (8, 1), (17, 5))
+          and vid["align"] in (16, 32)
           and set(vid["sizes"]) <= set(mod.SIZES),
           "%s has sane frame/size rules" % m["id"], vid)
     check(m.get("face", "") in ("", "start", "subject") and (not m.get("face") or m.get("identity", 0) >= 1),
@@ -221,12 +224,19 @@ check(c5["modes"] == ["t2v", "i2v", "extend"] and c5["fps"] == 24 and c5["lora_f
 
 # ── frames and sizes ─────────────────────────────────────────────────────────
 print("== frames and sizes ==")
+check(mod.frame_count(mod.video_model("wan21-t2v-1.3b"), seconds=9) == 81
+      and mod.frame_count(mod.video_model("ltx23"), seconds=9) == 121
+      and mod.frame_count(mod.video_model("mmh3-fl2va"), seconds=9) == 107
+      and mod.frame_count(mod.video_model("mmh3-fl2va"), frames=56) == 56,
+      "the longest clips: Wan 81 frames, LTX 121, MiniMax-H3 107 (17*6+5); 56 stays 56")
 for m in mod.VIDEO_MODELS:
     vid = m["video"]
-    longest = (int(vid["max_seconds"] * vid["fps"]) // vid["frame_step"]) * vid["frame_step"] + 1
+    off = vid.get("frame_offset", 1)
+    longest = ((int(vid["max_seconds"] * vid["fps"]) + 1 - off) // vid["frame_step"]) * vid["frame_step"] + off
     counts = [mod.frame_count(m, seconds=s / 2.0) for s in range(1, 30)]
-    check(all((n - 1) % vid["frame_step"] == 0 and vid["frame_step"] < n <= longest for n in counts),
-          "%s: every length is N*%d+1 frames, at most %d" % (m["id"], vid["frame_step"], longest), counts)
+    check(all((n - off) % vid["frame_step"] == 0 and vid["frame_step"] < n <= longest for n in counts)
+          and len(set(counts)) > 2,
+          "%s: every length is N*%d+%d frames, at most %d" % (m["id"], vid["frame_step"], off, longest), counts)
     for size in vid["sizes"]:
         for aspect in ("16:9", "9:16", "1:1"):
             w, h = mod.video_size(m, size, aspect)
@@ -297,6 +307,10 @@ if "--list-devices" in argv:
     print("Vulkan0\tFake GPU\nCPU\tFake CPU"); sys.exit(0)
 out = argv[argv.index("-o") + 1]
 text = " ".join(argv)
+if argv[argv.index("-M") + 1] == "convert":
+    if os.environ.get("GENESI_FAKE_CONVERT_FAIL"):
+        print("[ERROR] convert failed"); sys.exit(1)
+    open(out, "wb").write(b"GGUF" + b"q" * 64); sys.exit(0)
 if "FAILME" in text or ("OOMME" in text and "--offload-to-cpu" not in text):
     print("[ERROR] ggml_vulkan: Device memory allocation of size 4610612736 failed.")
     print("[ERROR] main.cpp:922 - generate failed")
@@ -580,9 +594,24 @@ for dim, fam in ((1536, "wan-1.3b"), (3072, "wan-5b"), (5120, "wan-14b")):
         fake_lora(f, wan_keys(style), lambda k, d=dim: [32, d] if ("down" in k or "lora_A" in k) else [d, 32])
         check(img.detect_lora_family(str(f)) == fam, "a %s Wan LoRA (%s keys) is recognized" % (fam, style),
               img.detect_lora_family(str(f)))
-ltx = tmp / "ltx.safetensors"
-fake_lora(ltx, ["transformer_blocks.0.attn1.to_q.lora_A.weight"], lambda k: [32, 4096])
-check(img.detect_lora_family(str(ltx)) == "", "an LTX-style `transformer_blocks.N.attn1` LoRA is NOT read as Wan")
+# LTX-2.3 / 2.5: the three layouts real LoRAs on the Hub use (read from
+# Lightricks', CQdesign's and fal's), 4096 wide.
+LTX_KEYS = {
+    "diffusers": ["transformer.transformer_blocks.0.attn1.to_q.lora_A.weight",
+                  "transformer.transformer_blocks.0.audio_attn1.to_q.lora_A.weight"],
+    "comfy": ["diffusion_model.transformer_blocks.0.attn1.to_q.lora_A.weight",
+              "diffusion_model.transformer_blocks.0.ff.net.0.proj.lora_A.weight"],
+    "kohya": ["lora_unet_transformer_blocks_0_attn1_to_q.lora_down.weight",
+              "lora_unet_transformer_blocks_0_video_to_audio_attn_to_k.lora_down.weight"],
+}
+for style, keys in LTX_KEYS.items():
+    f = tmp / ("ltx-%s.safetensors" % style)
+    fake_lora(f, keys, lambda k: [32, 4096] if ("down" in k or "lora_A" in k) else [4096, 32])
+    check(img.detect_lora_family(str(f)) == "ltx2", "an LTX-2 LoRA (%s keys) is recognized" % style,
+          img.detect_lora_family(str(f)))
+ltxv = tmp / "ltxv-2b.safetensors"
+fake_lora(ltxv, LTX_KEYS["comfy"], lambda k: [32, 2048])
+check(img.detect_lora_family(str(ltxv)) == "", "an LTX-Video 2B LoRA (2048 wide, same names) is NOT read as LTX-2")
 sdxl = tmp / "sdxl.safetensors"
 fake_lora(sdxl, ["lora_unet_input_blocks_4_1_transformer_blocks_0_attn1_to_q.lora_down.weight",
                  "lora_te2_text_model_x.lora_up.weight"], lambda k: [32, 640])
@@ -611,7 +640,90 @@ rc, ev = run(mod, "generate", "--model", "wan22-i2v-a14b", "--mode", "i2v", "--i
 pr = opt(last_argv(), "-p")
 check(rc == 0 and "<lora:userlora-orbit-cam:0.9>" in pr and "<lora:|high_noise|userlora-orbit-cam:0.9>" in pr,
       "on Wan2.2 A14B a 14B LoRA is applied to BOTH experts", pr)
-check(mod.video_state(mod.video_model("ltx23"))["lora_families"] == [], "LTX-2 offers no user LoRAs (none recognized)")
+for mid in ("ltx23", "ltx25", "ltx25-dev"):
+    check(mod.video_state(mod.video_model(mid))["lora_families"] == ["ltx2"], "%s takes LTX-2 LoRAs" % mid)
+rc, ev = run(mod, "lora", "import", str(tmp / "ltx-kohya.safetensors"), "--name", "Clay Look", "--trigger", "claymation")
+check(rc == 0 and ev[-1].get("family") == "ltx2", "an LTX-2 LoRA imports as ltx2", ev[-1:])
+
+# LTX-2.5: its text encoder is MADE (bf16 -> Q4_K by the engine), once.
+src_enc = Path(img.component_path("ltx25-gemma4-bf16"))
+enc = Path(img.component_path("ltx25-gemma4-q4k"))
+m25 = mod.video_model("ltx25")
+v25 = [v for v in m25["variants"] if v["id"] == "q2k"][0]
+check("ltx25-gemma4-bf16" in img.variant_downloads(m25, v25) and "ltx25-gemma4-q4k" not in img.variant_downloads(m25, v25),
+      "LTX-2.5 downloads the encoder's bf16 source, not the file that is made from it")
+check(len(m25["variants"]) == 18 and len(mod.video_model("ltx25-dev")["variants"]) == 18,
+      "LTX-2.5 offers every quantization there is, distilled and dev (Q2_K .. BF16, 18 each)")
+os.environ["GENESI_FAKE_CONVERT_FAIL"] = "1"
+rc, ev = run(mod, "pull", "ltx25", "--variant", "q2k")
+del os.environ["GENESI_FAKE_CONVERT_FAIL"]
+check(rc == 1 and src_enc.is_file() and not enc.exists() and not img.component_ready("ltx25-gemma4-q4k"),
+      "a failed conversion keeps the 26 GB source (the next pull converts without downloading again)", ev[-1:])
+enc.write_bytes(b"GGUF half")
+check(not img.component_ready("ltx25-gemma4-q4k") and "ltx25-gemma4-bf16" in img.variant_downloads(m25, v25),
+      "a made file without the engine's .ok marker (a crash mid-conversion) is not ready")
+enc.unlink()
+st = [v for v in mod.video_state(m25)["variants"] if v["id"] == "q2k"][0]
+check(not st["installed"] and st["download"] == 0 and st["partial"],
+      "...and the page shows it as nearly there, nothing left to download", st)
+dl = []
+orig_dl = img.download_component
+def counting_dl(cid, out, stop=lambda: False):
+    dl.append(cid)
+    return orig_dl(cid, out, stop)
+img.download_component = counting_dl
+rc, ev = run(mod, "pull", "ltx25", "--variant", "q2k")
+img.download_component = orig_dl
+conv = [a for a in map(json.loads, argv_log.read_text().strip().splitlines()) if "convert" in a]
+check(rc == 0 and enc.is_file() and Path(str(enc) + ".ok").is_file() and not src_enc.exists()
+      and img.component_ready("ltx25-gemma4-q4k") and "ltx25-gemma4-bf16" not in dl,
+      "the next pull only converts: the encoder becomes Q4_K and the bf16 source is deleted",
+      (rc, ev[-1:], dl, enc.is_file(), Path(str(enc) + ".ok").is_file(), src_enc.exists()))
+check(conv and opt(conv[-1], "--type") == "q4_K" and opt(conv[-1], "-m") == str(src_enc),
+      "the engine converts the bf16 encoder with --type q4_K", conv[-1:])
+v25b = [v for v in m25["variants"] if v["id"] == "q3km"][0]
+check([r for r in img.variant_downloads(m25, v25b) if not img.component_ready(r)] == ["ltx25-dist-q3km"],
+      "another LTX-2.5 quantization reuses the made encoder and VAEs: only its own weights download",
+      img.variant_downloads(m25, v25b))
+rc, ev = run(mod, "generate", "--model", "ltx25", "--variant", "q2k", "--prompt", "waves at dusk",
+             "--lora", "clay-look:0.6")
+a = last_argv()
+check(rc == 0 and opt(a, "--llm") == str(enc) and "--embeddings-connectors" not in a
+      and opt(a, "--audio-vae") == img.component_path("ltx25-audio-vae")
+      and opt(a, "--vae") == img.component_path("ltx25-video-vae")
+      and opt(a, "--sigmas") == mod.LTX_DISTILLED_SIGMAS and opt(a, "--cfg-scale") == "1.0"
+      and "<lora:userlora-clay-look:0.6>" in opt(a, "-p") and "claymation" in opt(a, "-p"),
+      "LTX-2.5 runs with its made encoder, conv VAE, audio VAE, the 8-step schedule, and an LTX-2 LoRA", a)
+check(int(opt(a, "--video-frames")) % 8 == 1, "LTX-2.5 clips are 8N+1 frames", opt(a, "--video-frames"))
+rc, ev = run(mod, "remove", "ltx25")
+check(rc == 0 and not enc.exists() and not Path(str(enc) + ".ok").exists()
+      and not Path(img.component_path("ltx25-dist-q2k")).exists(),
+      "removing LTX-2.5 deletes the made encoder and its marker too")
+
+old_info = img.engine_info
+img.engine_info = lambda: dict(old_info(), build=929)
+rc, ev = run(mod, "generate", "--model", "ltx25", "--variant", "q2k", "--prompt", "x")
+cat929 = {m["id"]: m for m in run(mod, "catalog")[1][0]}
+img.engine_info = old_info
+check(rc == 2 and ev[-1].get("code") == "engine-too-old" and cat929["ltx25"]["engine_too_old"]
+      and not cat929["wan22-ti2v-5b"]["engine_too_old"],
+      "on engine 929 LTX-2.5 is refused up front (and the page is told); Wan still runs", ev[-1:])
+
+# MiniMax-H3 Ref2VA: the subject is a reference picture (-r), never the first frame.
+rc, ev = run(mod, "pull", "mmh3-ref2va", "--variant", "pruned-q2")
+rc, ev = run(mod, "generate", "--model", "mmh3-ref2va", "--mode", "r2v", "--image", str(src),
+             "--prompt", "<Picture 1> surfing a wave")
+a = last_argv()
+check(rc == 0 and opt(a, "-r") == str(src) and "-i" not in a and opt(a, "--rng") == "cpu"
+      and (int(opt(a, "--video-frames")) - 5) % 17 == 0 and "--vace-strength" not in a,
+      "MiniMax-H3 Ref2VA hands the subject as -r, the CPU noise it was trained on, 17N+5 frames", a)
+rc, ev = run(mod, "pull", "hy15-t2v", "--variant", "q4km")
+rc, ev = run(mod, "generate", "--model", "hy15-t2v", "--prompt", "a paper boat", "--turbo")
+a = last_argv()
+check(rc == 0 and opt(a, "--llm") == img.component_path("qwen25vl-7b-q4km")
+      and opt(a, "--t5xxl") == img.component_path("hy15-byt5") and opt(a, "--steps") == "4"
+      and "hunyuanvideo1.5_t2v_480p_lightx2v" in opt(a, "-p"),
+      "HunyuanVideo 1.5 reads the prompt with Qwen2.5-VL + ByT5, and Turbo is its 4-step LoRA", a)
 
 # ── gallery and removal ────────────────────────────────────────────────────
 print("== gallery and removal ==")
