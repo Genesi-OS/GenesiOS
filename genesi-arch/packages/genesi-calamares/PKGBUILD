@@ -4,7 +4,11 @@
 _gitname=genesi-calamares
 pkgname=genesi-calamares
 pkgver=3.3.11
-pkgrel=5
+# pkgrel 6: rebuilt against kpmcore 26.12 (libkpmcore.so.14). The 3.3.11-5
+# build on stable linked libkpmcore.so.13, gone from Arch: the partition and
+# fsresizer modules could not load, so the ISO pipeline's library check
+# blocked the ISO (run #858) -- an installer that cannot partition.
+pkgrel=6
 pkgdesc='Distribution-independent installer framework - Genesi OS Edition'
 arch=('x86_64')
 license=(GPL-3.0-or-later)
