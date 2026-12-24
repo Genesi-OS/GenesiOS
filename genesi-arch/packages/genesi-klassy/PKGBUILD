@@ -55,6 +55,12 @@ build() {
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DBUILD_QT5=OFF \
     -DBUILD_QT6=ON
+  # klassycommon6 on its own first. It generates breezesettings.h, which the
+  # style config's moc step reads, and upstream declares no dependency between
+  # the two. Built together, moc can read the header half written and emit
+  # code that does not compile ("'Klassy::klassystyleconfig_factory' has not
+  # been declared"). Seen in CI on 2026-12-24; depends only on timing.
+  cmake --build build -j"$(nproc)" --target klassycommon6
   cmake --build build -j"$(nproc)"
 }
 
