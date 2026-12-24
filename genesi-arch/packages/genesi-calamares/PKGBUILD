@@ -8,7 +8,9 @@ pkgver=3.3.11
 # build on stable linked libkpmcore.so.13, gone from Arch: the partition and
 # fsresizer modules could not load, so the ISO pipeline's library check
 # blocked the ISO (run #858) -- an installer that cannot partition.
-pkgrel=6
+# pkgrel 7: names the exact boost it was linked against (see package()) and is
+# built for every x86-64 CPU again, not only x86-64-v3.
+pkgrel=7
 pkgdesc='Distribution-independent installer framework - Genesi OS Edition'
 arch=('x86_64')
 license=(GPL-3.0-or-later)
@@ -110,6 +112,20 @@ package() {
     cd "${srcdir}/${_gitname}"
     
     DESTDIR="${pkgdir}" cmake --install build
+
+    # Name the exact boost this build links against. calamares-online.sh runs
+    # `pacman -Sy genesi-calamares` when the user clicks Install, so an ISO
+    # written weeks ago gets THIS build next to ITS boost. With a plain
+    # 'boost-libs' pacman saw nothing to do and the installer died on a missing
+    # libboost_python314.so. Now it upgrades boost-libs too, or refuses and
+    # leaves the ISO's own working installer in place.
+    local _boost
+    _boost=$(readelf -dW "${pkgdir}"/usr/lib/libcalamares.so \
+        | grep -oE 'libboost_python[0-9]+\.so\.[0-9.]+' | head -n1)
+    [ -n "${_boost}" ] || { echo "no boost_python in libcalamares.so"; return 1; }
+    # By index, not with +=: makepkg lints the += lines before package() runs,
+    # with _boost still empty, and refuses the whole PKGBUILD.
+    depends[${#depends[@]}]="${_boost%%.so.*}.so=${_boost##*.so.}-64"
     
     # Update settings to use Genesi branding
     sed -i "s/branding:.*/branding: genesi/" \
