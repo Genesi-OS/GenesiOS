@@ -35,7 +35,12 @@ depends=(
 makedepends=('cmake' 'extra-cmake-modules' 'qt6-tools' 'git')
 provides=('darkly')
 conflicts=('darkly')
-source=("git+https://github.com/Bali10050/Darkly.git"
+# Pinned to the build already published (0.5.49.r2947). Upstream 0.6 needs
+# KWin at build time and adds a KWin effect; tracking HEAD would have failed
+# the whole publish, and shipped that change to every KDE desktop unreviewed.
+# Move the pin on purpose, after trying the new version on a real desktop.
+_commit=eb5e67d2cce5487d4765fa14f1b4a10010004d91
+source=("git+https://github.com/Bali10050/Darkly.git#commit=${_commit}"
         '0001-make-slider-grooves-white.patch')
 sha256sums=('SKIP'
             'SKIP')
