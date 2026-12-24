@@ -85,6 +85,20 @@ jobs:
         shell: bash
         run: bash genesi-arch/ci/bootloader-config-test.sh
 
+      - name: The boot menu reads the same in BIOS, UEFI and Ventoy
+        shell: bash
+        # BIOS boots syslinux and UEFI boots GRUB, each with its own menu file.
+        # When the names drift nothing fails to boot, so nobody notices -- but
+        # support breaks: a user on BIOS was told to pick the nomodeset entry
+        # by its UEFI name and replied it was not in his menu (2026-12-24).
+        run: python genesi-arch/ci/boot-menu-names-test.py
+
+      - name: The CPU level check still recognises a binary that needs a newer CPU
+        shell: bash
+        # The check itself runs on real packages in publish-packages.yml and on
+        # the image in iso-pipeline.yml. This keeps the reader honest.
+        run: python genesi-arch/ci/cpu-level-test.py --self-test
+
       - name: The GRUB menu has no EFI BootNext clutter
         shell: bash
         # GRUB 2.16's 31_efi_bootnext adds one entry per firmware boot record,

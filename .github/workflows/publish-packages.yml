@@ -62,10 +62,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container:
-      # cachyos-v3 ships with CachyOS repos preconfigured + keyring trusted,
-      # which is required because several Genesi packages depend on CachyOS-only
-      # packages (cachyos-ananicy-rules, zram-generator, ananicy-cpp, etc.).
-      image: cachyos/cachyos-v3:latest
+      # The CachyOS image ships with CachyOS repos preconfigured + keyring
+      # trusted, which is required because several Genesi packages depend on
+      # CachyOS-only packages (cachyos-ananicy-rules, zram-generator,
+      # ananicy-cpp, etc.).
+      #
+      # cachyos/cachyos, NOT cachyos/cachyos-v3. The flag normalization below
+      # pins what WE compile, but every executable also links the C library's
+      # startup object from this container, and a v3 build of it marks the
+      # result as needing x86-64-v3. From 2026-12-10 that made the installer
+      # refuse to start on pre-2013 CPUs ("CPU ISA level is lower than
+      # required") with no change on our side: the v3 image had been updated.
+      image: cachyos/cachyos:latest
       # --privileged so we can swapon a swapfile: genesi-llama-cpp's Vulkan
       # shader-gen forks hundreds of compilers and exhausts the runner's RAM
       # ("Cannot allocate memory / Failed to fork process"); swap raises the
@@ -748,6 +756,18 @@ jobs:
             esac
           done < <(bash -c 'source genesi-desktop/PKGBUILD; printf "%s\n" "${depends[@]}"')
           echo "All genesi-desktop package dependencies are present."
+
+          # Read the CPU level out of the finished binaries. The flags can all
+          # be right and an executable still refuse to start on older CPUs; see
+          # the note on the container image at the top of this job.
+          rc=0
+          python3 "$GITHUB_WORKSPACE/genesi-arch/ci/cpu-level-test.py" repo/*.pkg.tar.zst || rc=$?
+          case "${rc}" in
+            0) ;;
+            2) echo "::warning::could not check the CPU level of the packages" ;;
+            *) echo "::error::refusing to publish binaries that will not start on older CPUs"
+               exit 1 ;;
+          esac
 
           cd repo
           # Fail loudly rather than build a repo called ".db": an empty DB here

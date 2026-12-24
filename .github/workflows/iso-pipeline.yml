@@ -403,6 +403,33 @@ jobs:
             *) echo "::error::a ISO contém binário que não inicia — publicação bloqueada"; exit 1 ;;
           esac
 
+      # The installer refusing to start on a CPU older than ~2013 is invisible
+      # to every other check here: the libraries are present and the QEMU test
+      # below boots fine. Only the installer blocks. Anything else in the image
+      # is reported, because a third-party tool must not stop a release.
+      - name: 🧮 O instalador abre em CPU antiga?
+        shell: bash
+        run: |
+          set -uo pipefail
+          root=genesi-arch/build/x86_64/airootfs
+          check() { python3 genesi-arch/ci/cpu-level-test.py "$@"; }
+
+          # The installer gets a directory of its own so that its program and
+          # its modules are judged alone.
+          inst=$(mktemp -d)
+          cp "$root/usr/bin/calamares" "$inst/" 2>/dev/null || true
+          cp -r "$root/usr/lib/calamares" "$inst/modules" 2>/dev/null || true
+          rc=0
+          check "$inst" || rc=$?
+          case "${rc}" in
+            0) echo "✅ O instalador abre em qualquer CPU x86-64." ;;
+            2) echo "::warning::não deu pra verificar o nível de CPU (airootfs já limpo) — publicação segue" ;;
+            *) echo "::error::o instalador desta ISO não abre em CPUs antigas — publicação bloqueada"; exit 1 ;;
+          esac
+
+          echo "--- resto da imagem (só aviso) ---"
+          check "$root/usr/bin" 2>&1 | sed 's/^::error::/::warning::/' || true
+
       - name: 📊 Checksum da ISO
         run: |
           sha256sum "$ISO_PATH" | tee "$ISO_PATH.sha256"
